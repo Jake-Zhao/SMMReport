@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from daily_brief import collect, fmt_pct, fmt_price, FACTS  # noqa: E402
-from brief_core import report_date, make_summary, is_current_mover  # noqa: E402
+from brief_core import report_date, make_summary, is_current_mover, quote_coverage, coverage_line  # noqa: E402
 
 OUTDIR = Path(__file__).parent / "briefs"
 
@@ -59,6 +59,7 @@ def cls(v):
 def build_html(f, *, preview=False):
     data_date = report_date(f)
     tone_line, actions, basis_note = make_summary(f, data_date)
+    coverage = coverage_line(quote_coverage(f["items"], data_date)[0])
     movers = [f"{it['品种']} {fmt_pct(it['涨跌幅_pct'])}" for it in f["items"]
               if is_current_mover(it, data_date)]
 
@@ -88,14 +89,14 @@ def build_html(f, *, preview=False):
     html = f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <title>锂价日报 {data_date}{label}</title><style>{CSS}</style></head><body>
 <h1>锂价日报 · {data_date[5:]}{label}</h1>
-<div class="sub">数据日 {data_date}｜SMM 现货报价｜期货结算口径见页脚｜全品类 {len(f['items'])} 个</div>
+<div class="sub">数据日 {data_date}｜SMM 现货报价｜{coverage}</div>
 <p class="tone">{tone_line}</p>
 <div class="box"><div class="bt">今日操作</div><ol>{''.join(f'<li>{a}</li>' for a in actions)}</ol></div>
 {f'<p class="movers">异动（单日 ≥3%）：{escape("；".join(movers))}</p>' if movers else ''}
 <table><thead><tr><th>品类</th><th style="text-align:right">价格</th>
 <th style="text-align:right">日涨跌</th><th style="text-align:right">近5日</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
-<p class="foot">口径：均价取 SMM 报价区间中值；基差率＝（现货－同日结算价）÷现货。{basis_note} 主连按数据源当日对应合约标识，换月前后不可当作同一合约比较。旧报价标注报价日；「—」表示缺数据。</p>
+<p class="foot">口径：均价取 SMM 报价区间中值；基差率＝（现货－同日结算价）÷现货。{escape(basis_note)} 换月前后不可当作同一合约比较。旧报价标注报价日；「—」表示缺数据。</p>
 </body></html>"""
     return html, tone_line, actions
 

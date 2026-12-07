@@ -811,8 +811,8 @@ def build_report(data, facts, nr, refs):
             f'<td class="t-num">{rate:+.2f}%</td>'
             f'<td class="t-num">{near_rate}</td>'
             f'<td class="t-num">{spread}</td>'
-            f'<td class="t-num t-chg {"up" if fc > 0 else ("down" if fc < 0 else "flat")}">'
-            f'{fmt_pct(fc / 100)}</td>'
+            f'<td class="t-num t-chg {"up" if fc is not None and fc > 0 else ("down" if fc is not None and fc < 0 else "flat")}">'
+            f'{fmt_pct(fc / 100 if fc is not None else None)}</td>'
             f'<td class="t-act">{safe_html(brow.get(b["品种"], ""))}</td></tr>')
 
     if basis_sorted:
@@ -830,9 +830,8 @@ def build_report(data, facts, nr, refs):
   </table>
   <div class="fnote" style="margin-top:8px">
     基差 = 现货 − 期货主连<b>结算价</b>（SMM 现货与期货结算价同为日级价格，口径可比；盘中收盘价不参与基差计算）。
-    主连基差 = 近月基差（现货 − 近月合约结算价）+ 月差（近月 − 主力合约结算价）。月差是期限结构，不是现货与期货的错价；
-    目前只有碳酸锂做了这一拆解，其他品种的基差同样可能含月差，尚未拆解。
-    基差为正表示现货高于期货，但不等于「期货便宜、套保划算」，须先看月差占比。
+    主连为供应商的连续序列；未获得明确的底层合约代码时不按相同价格推定合约，不拆解月差。
+    近月基差可独立核验，换月前后的数值不可当作同一合约直接比较。
     期货涨跌以结算价对昨结算价计算。期货与现货须为<b>同一交易日</b>才可比，不同日时本节不呈现。
   </div>
   <div class="advice">

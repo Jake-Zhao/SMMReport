@@ -13,7 +13,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from brief_core import report_date, make_summary, is_current_mover
+from brief_core import report_date, make_summary, is_current_mover, quote_coverage, coverage_line
 
 WORK = Path(__file__).parent / "work"
 FACTS = WORK / "data" / "facts.json"
@@ -86,7 +86,7 @@ def main():
     sectors = [s for s in sector_order if s in by_sector]
     sectors += [s for s in by_sector if s not in sector_order]
 
-    n_all = len(f["items"])
+    coverage = coverage_line(quote_coverage(f["items"], data_date)[0])
     label = "（历史预览，请勿发送）" if preview else ""
     lines = [f"锂价日报 · {data_date}{label}", tone_line, basis_note, ""]
     lines.append("今日操作：")
@@ -95,7 +95,7 @@ def main():
     if movers:
         lines.append("异动：" + "；".join(movers))
     lines.append("")
-    lines.append(f"全品类价格（{n_all} 个，格式：价格｜日涨跌｜近5日）：")
+    lines.append(f"报价覆盖：{coverage}。价格｜日涨跌｜近5日：")
     for sec in sectors:
         lines.append(f"【{sec}】")
         for it in by_sector[sec]:

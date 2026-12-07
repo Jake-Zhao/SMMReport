@@ -49,34 +49,20 @@ FUT_TO_SPOT = {
 }
 
 
-def term_fields(fname, spot, term, day, continuous_settle):
-    """只使用同日、有效且顺序可确定的结算行；不以重名价格冒充合约身份。"""
-    rows = (term or {}).get(fname) or []
-    if not spot or spot <= 0 or not day:
+def term_fields(fname, spot, term, day):
+    """Return only the independently selected near contract, never a later stand-in."""
+    rows = [r for r in (term or {}).get(fname, []) if r.get('近月目标') is True]
+    if len(rows) != 1 or not spot or spot <= 0 or not day:
         return {}
-    priced = sorted(
-        (r for r in rows if r.get('日期') == day and r.get('合约')
-         and r.get('月份') and r.get('结算价') and r['结算价'] > 0),
-        key=lambda r: r['月份'],
-    )
-    if not priced or len({r['合约'] for r in priced}) != len(priced):
-        return {}
-    near = priced[0]
-    near_fields = {
-        '近月合约': near['合约'], '近月结算价': near['结算价'], '近月结算日': day,
-        '近月基差': r2(spot - near['结算价'], 1),
-        '近月基差率_pct': r2((spot - near['结算价']) / spot * 100, 2),
-    }
-    candidates = [r for r in priced if r.get('主力') and r['结算价'] == continuous_settle]
-    if len(candidates) != 1:
-        return near_fields
-    main = candidates[0]
+    near = rows[0]
+    base = {'近月合约': near.get('合约'), '近月目标日': day}
+    settle = fnum(near.get('结算价'))
+    if near.get('日期') != day or not settle or settle <= 0 or not near.get('结算来源'):
+        return base
     return {
-        **near_fields,
-        '主力合约': main['合约'], '主力结算价': main['结算价'], '主力结算日': day,
-        '月差': r2(near['结算价'] - main['结算价'], 1),
-        '月差_pct': r2((near['结算价'] - main['结算价']) / spot * 100, 2),
-        '近月即主力': near['合约'] == main['合约'],
+        **base, '近月结算价': settle, '近月结算日': day, '近月结算来源': near['结算来源'],
+        '近月基差': r2(spot - settle, 1),
+        '近月基差率_pct': r2((spot - settle) / spot * 100, 2),
     }
 
 
@@ -203,6 +189,7 @@ def main():
         role = 'output' if r['板块'] == '电芯成品' else 'input'
         it = {
             '品种': name, '板块': r['板块'], '单位': r.get('单位'),
+            '品种ID': r.get('品种ID') or None,
             '报价日': r.get('日期'), '是最新报价日': bool(r.get('日期')) and latest is not None and r.get('日期') >= latest,
             '均价': fnum(r.get('均价')), '最低价': fnum(r.get('最低价')),
             '最高价': fnum(r.get('最高价')),
@@ -264,6 +251,13 @@ def main():
     fut_px = {f['名称']: f for f in futures}
     term = data.get('term_structure') or {}
     basis = []
+    near_basis = []
+    spot_item = idx.get('电池级碳酸锂')
+    if spot_item and spot_item['报价日'] == latest:
+        near = term_fields('碳酸锂主连', spot_item['均价'], term, latest)
+        if near:
+            near_basis.append({'品种': spot_item['品种'], '现货报价日': latest,
+                               '现货价': spot_item['均价'], **near})
     # 逐日结算价历史：期货对齐到现货日后，接口的「昨结算」就是当日结算价，
     # 不再是前一交易日结算价，所以前一日结算价必须从自己存的历史里取。
     hist_path = os.path.join(os.path.dirname(os.path.abspath(dst)), 'futures_settle_history.json')
@@ -325,7 +319,7 @@ def main():
             '期货收盘涨跌幅_pct': r2(f.get('涨跌幅'), 2),
             '收盘口径基差率_pct': r2(close_rate, 2),
             '期货结算日': row_date,
-            **term_fields(fname, s['均价'], term, row_date, settle),
+            **term_fields(fname, s['均价'], term, row_date),
             '现货期货同日': s['报价日'] == row_date,
             '高于阈值': abs(rate) >= BASIS_THRESHOLD_PCT,
             '基差方向': '现货升水' if b > 0 else ('现货贴水' if b < 0 else '平水'),
@@ -362,12 +356,13 @@ def main():
         },
         'cost': cost,
         'basis': basis,
+        'near_basis': near_basis,
         'board_tally': board_tally,
         'items': items,
     }
     # 指纹：叙事必须针对这一版事实包写成，事实变了指纹就变，旧叙事会被拒绝
     import hashlib
-    core = {k: facts[k] for k in ('items', 'basis', 'cost', 'board_tally')}
+    core = {k: facts[k] for k in ('items', 'basis', 'near_basis', 'cost', 'board_tally')}
     facts['meta']['fingerprint'] = hashlib.sha256(
         json.dumps(core, ensure_ascii=False, sort_keys=True).encode('utf-8')
     ).hexdigest()[:16]

@@ -16,6 +16,7 @@
 """
 import sys
 import json
+import math
 import time
 import urllib.request
 from datetime import datetime
@@ -148,7 +149,7 @@ def _pos(v):
         x = float(v)
     except (TypeError, ValueError):
         return None
-    return x if x > 0 else None
+    return x if math.isfinite(x) and x > 0 else None
 
 
 def fetch_daily_bars(symbol, retries=2):
@@ -315,113 +316,71 @@ def compute_basis(futures, spot_index):
 TERM_ROOTS = {'碳酸锂主连': ('LC', 'nf_LC0')}
 
 
-def _mark_continuous_match(candidates):
-    """Match the vendor continuous settlement, not a new market-wide ranking."""
-    if not candidates:
-        return
-    top = max(r['成交量'] for r in candidates)
-    winners = [r for r in candidates if r['成交量'] == top]
-    if len(winners) == 1:
-        winners[0]['主力'] = True
+def _months_from(day, count):
+    for offset in range(count):
+        year, month = divmod(day.year * 12 + day.month - 1 + offset, 12)
+        yield f'{year % 100:02d}{month + 1:02d}'
+
+
+def _lc_near_month(spot_day, months, current_month_bars):
+    """Keep current month until its tenth dated settlement is observed and past.
+
+    GFEX defines expiry as the delivery month's tenth trading session. Count
+    dated settlements, not weekdays or successfully fetched later contracts.
+    Missing history delays a roll; it is never grounds to roll forward.
+    """
+    month_prefix = spot_day.strftime('%Y-%m-')
+    sessions = set()
+    for row in current_month_bars:
+        raw = row.get('d')
+        if not isinstance(raw, str) or not raw.startswith(month_prefix) or not _pos(row.get('settle')):
+            continue
+        try:
+            bar_day = datetime.strptime(raw, '%Y-%m-%d').date()
+        except ValueError:
+            continue
+        if bar_day.strftime('%Y-%m-%d') == raw and bar_day < spot_day:
+            sessions.add(bar_day)
+    return months[1] if len(sessions) >= 10 else months[0]
 
 
 def fetch_term_structure(spot_date, months=18):
-    """
-    取各交割月合约在现货基准日的结算价（取自各合约日 K 线，周末/节假日同样适用）。
-    主连对应合约按同日结算价匹配；多个匹配项以成交量区分，仍并列则不标识。
-    日 K 线接口整体不可用时退回 _fetch_term_structure_live。
+    """Collect each dated LC settlement; target the front month before checking price.
+
+    The vendor continuous series does not expose an underlying contract code
+    in this feed. Never identify it by price equality or volume.
     """
     if not spot_date:
         return {}
     try:
-        spot_d = datetime.strptime(spot_date, '%Y-%m-%d')
+        spot_day = datetime.strptime(spot_date, '%Y-%m-%d').date()
     except (ValueError, TypeError):
         return {}
-    out = {}
-    for disp, (root, cont_code) in TERM_ROOTS.items():
-        cont_bars = fetch_daily_bars(cont_code.replace('nf_', ''))
-        if not cont_bars:
-            return _fetch_term_structure_live(spot_date, months)
-        cur, _ = _bars_at(cont_bars, spot_date)
-        cont_settle = cur['settle'] if cur else None
-        if not cont_settle:
-            continue
-        rows = []
-        y, m = spot_d.year, spot_d.month
-        for _ in range(months):
-            ym = f'{y % 100:02d}{m:02d}'
-            m += 1
-            if m > 12:
-                y, m = y + 1, 1
-            c, p = _bars_at(fetch_daily_bars(f'{root}{ym}'), spot_date)
-            if not c or not c['settle']:
-                continue
-            rows.append({'合约': f'{root}{ym}', '月份': ym, '日期': spot_date,
-                         '结算价': c['settle'], '昨结算': p['settle'] if p else None,
-                         '成交量': c['volume'], '主力': False})
-        cands = [r for r in rows if r['结算价'] == cont_settle]
-        _mark_continuous_match(cands)
-        if rows:
-            out[disp] = rows
-    return out
-
-
-def _fetch_term_structure_live(spot_date, months=18):
-    """
-    （日 K 线不可用时的退路）取各交割月合约在现货基准日的结算价。
-
-    返回 {期货显示名: [ {合约, 月份, 日期, 结算价, 昨结算, 成交量, 主力} ... ]}，按月份升序。
-    结算价口径与 align_futures_to_spot 一致：
-      合约日期 == 基准日 且结算价>0 → 用当日结算价；
-      合约日期 == 基准日+1 天       → 用昨结算（即基准日结算价）；
-      其他                          → 结算价置 None（不猜）。
-    只用实际同日结算和成交量标识主连；跨日退路不猜主连身份。
-    """
-    if not spot_date:
-        return {}
-    try:
-        spot_d = datetime.strptime(spot_date, '%Y-%m-%d')
-    except (ValueError, TypeError):
-        return {}
-    out = {}
-    for disp, (root, cont_code) in TERM_ROOTS.items():
-        yms = []
-        y, m = spot_d.year, spot_d.month
-        for _ in range(months):
-            yms.append(f'{y % 100:02d}{m:02d}')
-            m += 1
-            if m > 12:
-                y, m = y + 1, 1
-        codes = [cont_code] + [f'nf_{root}{ym}' for ym in yms]
-        raw = _fetch_raw(codes)
-        cont = raw.get(cont_code)
-        cont_same = _f(cont, 9) if cont and cont[17] == spot_date else None
-        rows = []
-        for ym in yms:
-            f = raw.get(f'nf_{root}{ym}')
-            if not f:
-                continue
-            fut_date = f[17]
-            settle, prev = _f(f, 9), _f(f, 10)
+    yms = list(_months_from(spot_day, max(months, 2)))
+    root = 'LC'
+    by_month = {ym: fetch_daily_bars(f'{root}{ym}') for ym in yms}
+    target = _lc_near_month(spot_day, yms, by_month[yms[0]])
+    rows = []
+    for ym in yms:
+        bars = by_month[ym]
+        same_day = [b for b in bars if b.get('d') == spot_date and _pos(b.get('settle'))]
+        values = {_pos(b['settle']) for b in same_day}
+        settlement = values.pop() if len(values) == 1 else None
+        source = '新浪期货日线'
+        if ym == target and not same_day:
+            key = f'nf_{root}{ym}'
             try:
-                gap = (datetime.strptime(fut_date, '%Y-%m-%d') - spot_d).days
-            except (ValueError, TypeError):
-                gap = None
-            if gap == 0 and settle and settle > 0:
-                px = settle
-            elif prev and _is_next_gap(gap, spot_d):
-                px = prev
-            else:
-                px = None
-            rows.append({'合约': f'{root}{ym}', '月份': ym, '日期': fut_date,
-                         '结算价': px, '昨结算': prev, '成交量': _f(f, 13, 0),
-                         '主力': False})
-        cands = [r for r in rows if cont_same and r['日期'] == spot_date
-                 and r['结算价'] == cont_same]
-        _mark_continuous_match(cands)
-        if rows:
-            out[disp] = rows
-    return out
+                live = _fetch_raw([key]).get(key)
+            except (OSError, ValueError):
+                live = None
+            if live and live[17] == spot_date:
+                settlement = _pos(_f(live, 9))
+                source = '新浪期货同日行情'
+        if settlement or ym == target:
+            rows.append({'合约': f'{root}{ym}', '月份': ym, '日期': spot_date,
+                         '结算价': settlement, '结算来源': source if settlement else None,
+                         '近月目标': ym == target, '主力': False})
+    return {'碳酸锂主连': rows}
 
 
 if __name__ == '__main__':
