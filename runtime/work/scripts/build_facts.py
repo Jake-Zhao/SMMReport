@@ -49,20 +49,31 @@ FUT_TO_SPOT = {
 }
 
 
-def term_fields(fname, spot, term):
-    """期限结构拆解：现货对主连的基差 = 现货对近月的现期基差 + 近月到主力的月差。
-    必须找得到有结算价的近月与主力合约才出；缺任何一个都不出（不猜）。"""
+def term_fields(fname, spot, term, day, continuous_settle):
+    """只使用同日、有效且顺序可确定的结算行；不以重名价格冒充合约身份。"""
     rows = (term or {}).get(fname) or []
-    priced = [r for r in rows if r.get('结算价')]
-    main = next((r for r in priced if r.get('主力')), None)
-    if not priced or not main or not spot:
+    if not spot or spot <= 0 or not day:
+        return {}
+    priced = sorted(
+        (r for r in rows if r.get('日期') == day and r.get('合约')
+         and r.get('月份') and r.get('结算价') and r['结算价'] > 0),
+        key=lambda r: r['月份'],
+    )
+    if not priced or len({r['合约'] for r in priced}) != len(priced):
         return {}
     near = priced[0]
-    return {
-        '近月合约': near['合约'], '近月结算价': near['结算价'],
+    near_fields = {
+        '近月合约': near['合约'], '近月结算价': near['结算价'], '近月结算日': day,
         '近月基差': r2(spot - near['结算价'], 1),
         '近月基差率_pct': r2((spot - near['结算价']) / spot * 100, 2),
-        '主力合约': main['合约'], '主力结算价': main['结算价'],
+    }
+    candidates = [r for r in priced if r.get('主力') and r['结算价'] == continuous_settle]
+    if len(candidates) != 1:
+        return near_fields
+    main = candidates[0]
+    return {
+        **near_fields,
+        '主力合约': main['合约'], '主力结算价': main['结算价'], '主力结算日': day,
         '月差': r2(near['结算价'] - main['结算价'], 1),
         '月差_pct': r2((near['结算价'] - main['结算价']) / spot * 100, 2),
         '近月即主力': near['合约'] == main['合约'],
@@ -261,12 +272,13 @@ def main():
             settle_hist = json.load(_hf)
     except (OSError, ValueError):
         settle_hist = {}
-    prev_dates = sorted(d for d in settle_hist if fut_date and d < fut_date)
-    prev_hist = settle_hist.get(prev_dates[-1], {}) if prev_dates else {}
-    today_settle = {}
+    settlements_by_day = {}
     for fname, sname in FUT_TO_SPOT.items():
         f, s = fut_px.get(fname), idx.get(sname)
-        if not f or not s or s['均价'] is None:
+        if not f or not s or not s['均价'] or s['均价'] <= 0:
+            continue
+        row_date = f.get('日期')
+        if not row_date or s['报价日'] != row_date:
             continue
         # 基差统一用【结算价】口径：SMM 现货与期货结算价都是日级价格，可比；
         # 收盘价是盘中最后一笔，时点与现货报价不同，只作参考字段。
@@ -277,7 +289,7 @@ def main():
         close_px = f.get('最新价')
         b = s['均价'] - settle
         rate = b / s['均价'] * 100 if s['均价'] else 0.0
-        today_settle[fname] = settle
+        settlements_by_day.setdefault(row_date, {})[fname] = settle
         if '前一日结算价' in f:
             # 日 K 线对齐：前一日结算价由接口直接给出，不依赖自存历史
             prev_settle = f.get('前一日结算价')
@@ -285,7 +297,8 @@ def main():
                 print(f'[WARN] {fname} 日 K 线缺前一交易日结算价，不出前一日基差与期货涨跌')
         elif f.get('对齐说明'):
             # 退路（日 K 线不可用时的昨结算推算）：昨结算 == 当日结算，前一日要从自存历史取
-            prev_settle = prev_hist.get(fname)
+            prev_dates = sorted(d for d, prices in settle_hist.items() if d < row_date and fname in prices)
+            prev_settle = settle_hist[prev_dates[-1]][fname] if prev_dates else None
             if prev_settle is None:
                 print(f'[WARN] {fname} 缺前一交易日结算价历史，不出前一日基差与期货涨跌')
         else:
@@ -295,7 +308,7 @@ def main():
         # 前一交易日基差：前现货价（均价-涨跌）对期货昨结算价，两者同为上一交易日【结算价】口径，
         # 与当日基差口径一致，基差率变动才可比
         prev_spot = (s['均价'] - s['涨跌']) if s.get('涨跌') is not None else None
-        if prev_spot and prev_settle and s['报价日'] == fut_date:
+        if prev_spot and prev_settle and s['报价日'] == row_date:
             prev_b = prev_spot - prev_settle
             prev_basis = {'前一日现货价': r2(prev_spot, 1), '期货昨结算': r2(prev_settle, 1),
                           '前一日基差': r2(prev_b, 1),
@@ -311,8 +324,9 @@ def main():
             '期货收盘价': close_px,
             '期货收盘涨跌幅_pct': r2(f.get('涨跌幅'), 2),
             '收盘口径基差率_pct': r2(close_rate, 2),
-            **term_fields(fname, s['均价'], term),
-            '现货期货同日': s['报价日'] == fut_date,
+            '期货结算日': row_date,
+            **term_fields(fname, s['均价'], term, row_date, settle),
+            '现货期货同日': s['报价日'] == row_date,
             '高于阈值': abs(rate) >= BASIS_THRESHOLD_PCT,
             '基差方向': '现货升水' if b > 0 else ('现货贴水' if b < 0 else '平水'),
         })
@@ -358,8 +372,9 @@ def main():
         json.dumps(core, ensure_ascii=False, sort_keys=True).encode('utf-8')
     ).hexdigest()[:16]
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
-    if fut_date and today_settle:
-        settle_hist[fut_date] = today_settle
+    if settlements_by_day:
+        for day, prices in settlements_by_day.items():
+            settle_hist.setdefault(day, {}).update(prices)
         keep = sorted(settle_hist)[-30:]
         try:
             with open(hist_path, 'w', encoding='utf-8') as _hf:

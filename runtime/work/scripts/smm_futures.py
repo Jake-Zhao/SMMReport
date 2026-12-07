@@ -194,9 +194,9 @@ def align_futures_to_spot(futures, spot_date):
     """
     if not futures or not spot_date:
         return futures, False
-    live_date = futures[0].get('日期')
     out, any_bars = [], False
     for f in futures:
+        live_date = f.get('日期')
         sym = FUTURE_CODES.get(f['名称'], '').replace('nf_', '')
         bars = fetch_daily_bars(sym) if sym else []
         any_bars = any_bars or bool(bars)
@@ -262,10 +262,12 @@ def _align_legacy(futures, spot_date):
     if _is_next_trading_day(spot_d, fut_d):
         aligned = []
         for f in futures:
+            if f.get('日期') != fut_date or not f.get('昨结算'):
+                continue
             g = dict(f)
             g['最新价'] = f['昨结算']
             g['结算价'] = f['昨结算']      # 对齐后的「结算价」就是现货基准日的结算价
-            g['涨跌幅'] = 0.0
+            g['涨跌幅'] = None
             g['日期'] = spot_date
             g['对齐说明'] = f'期货 {fut_date} 的昨结算价（与现货 {spot_date} 同日）'
             aligned.append(g)
@@ -313,10 +315,20 @@ def compute_basis(futures, spot_index):
 TERM_ROOTS = {'碳酸锂主连': ('LC', 'nf_LC0')}
 
 
+def _mark_continuous_match(candidates):
+    """Match the vendor continuous settlement, not a new market-wide ranking."""
+    if not candidates:
+        return
+    top = max(r['成交量'] for r in candidates)
+    winners = [r for r in candidates if r['成交量'] == top]
+    if len(winners) == 1:
+        winners[0]['主力'] = True
+
+
 def fetch_term_structure(spot_date, months=18):
     """
     取各交割月合约在现货基准日的结算价（取自各合约日 K 线，周末/节假日同样适用）。
-    主力 = 结算价与主连在基准日一致、且当日成交量最大的合约；对不上则无主力，不出月差。
+    主连对应合约按同日结算价匹配；多个匹配项以成交量区分，仍并列则不标识。
     日 K 线接口整体不可用时退回 _fetch_term_structure_live。
     """
     if not spot_date:
@@ -348,8 +360,7 @@ def fetch_term_structure(spot_date, months=18):
                          '结算价': c['settle'], '昨结算': p['settle'] if p else None,
                          '成交量': c['volume'], '主力': False})
         cands = [r for r in rows if r['结算价'] == cont_settle]
-        if cands:
-            max(cands, key=lambda r: r['成交量'])['主力'] = True
+        _mark_continuous_match(cands)
         if rows:
             out[disp] = rows
     return out
@@ -364,7 +375,7 @@ def _fetch_term_structure_live(spot_date, months=18):
       合约日期 == 基准日 且结算价>0 → 用当日结算价；
       合约日期 == 基准日+1 天       → 用昨结算（即基准日结算价）；
       其他                          → 结算价置 None（不猜）。
-    主力 = 昨结算与主连(nf_XXX0)一致、且成交量最大的合约；对不上则无主力，不出月差。
+    只用实际同日结算和成交量标识主连；跨日退路不猜主连身份。
     """
     if not spot_date:
         return {}
@@ -372,11 +383,10 @@ def _fetch_term_structure_live(spot_date, months=18):
         spot_d = datetime.strptime(spot_date, '%Y-%m-%d')
     except (ValueError, TypeError):
         return {}
-    now = datetime.now()
     out = {}
     for disp, (root, cont_code) in TERM_ROOTS.items():
         yms = []
-        y, m = now.year, now.month
+        y, m = spot_d.year, spot_d.month
         for _ in range(months):
             yms.append(f'{y % 100:02d}{m:02d}')
             m += 1
@@ -385,7 +395,7 @@ def _fetch_term_structure_live(spot_date, months=18):
         codes = [cont_code] + [f'nf_{root}{ym}' for ym in yms]
         raw = _fetch_raw(codes)
         cont = raw.get(cont_code)
-        cont_prev = _f(cont, 10) if cont else None
+        cont_same = _f(cont, 9) if cont and cont[17] == spot_date else None
         rows = []
         for ym in yms:
             f = raw.get(f'nf_{root}{ym}')
@@ -406,9 +416,9 @@ def _fetch_term_structure_live(spot_date, months=18):
             rows.append({'合约': f'{root}{ym}', '月份': ym, '日期': fut_date,
                          '结算价': px, '昨结算': prev, '成交量': _f(f, 13, 0),
                          '主力': False})
-        cands = [r for r in rows if cont_prev and r['昨结算'] == cont_prev]
-        if cands:
-            max(cands, key=lambda r: r['成交量'])['主力'] = True
+        cands = [r for r in rows if cont_same and r['日期'] == spot_date
+                 and r['结算价'] == cont_same]
+        _mark_continuous_match(cands)
         if rows:
             out[disp] = rows
     return out

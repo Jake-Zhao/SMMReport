@@ -10,11 +10,14 @@
 import asyncio
 import json
 import sys
-from datetime import date
+import subprocess
+from html import escape
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from daily_brief import collect, fmt_pct, fmt_price, WORK, FACTS  # noqa: E402
+from daily_brief import collect, fmt_pct, fmt_price, FACTS  # noqa: E402
+from brief_core import report_date, make_summary, is_current_mover  # noqa: E402
 
 OUTDIR = Path(__file__).parent / "briefs"
 
@@ -53,43 +56,11 @@ def cls(v):
     return "up" if v > 0 else "down"
 
 
-def build_html(f):
-    items = {it["品种"]: it for it in f["items"]}
-    li = items["电池级碳酸锂"]
-    data_date = li["报价日"]
-    basis = next((b for b in f["basis"] if b["品种"] == "电池级碳酸锂"), {})
-    near_rate, main_rate = basis.get("近月基差率_pct"), basis.get("基差率_pct")
-    tr = li.get("trend", {})
-    streak_dir, streak_len = tr.get("streak_dir"), tr.get("streak_len") or 0
-    chg5, day_pct = tr.get("chg_5obs_pct"), li.get("涨跌幅_pct")
-    if streak_dir == "跌" and streak_len >= 2:
-        tone = f"下行未止，碳酸锂连跌 {streak_len} 日"
-    elif streak_dir == "涨" and streak_len >= 2:
-        tone = f"反弹中，碳酸锂连涨 {streak_len} 日（待确认）"
-    elif day_pct is not None and day_pct >= 0 and streak_dir == "跌":
-        tone = "跌势暂停，止跌观察"
-    elif chg5 is not None and abs(chg5) <= 1.5:
-        tone = "横盘企稳"
-    else:
-        tone = "方向未明，震荡看待"
-    tone_line = (f"定调：{tone}。近月基差 {near_rate:.2f}%"
-                 f"（主连 {main_rate:.2f}%，差额多为月差）。")
-
-    actions = []
-    if day_pct is not None and day_pct <= -3:
-        actions.append(f"碳酸锂单日大跌 {day_pct:.2f}%，不在大跌日抄底，等明日确认再动。")
-    if near_rate is not None and near_rate >= 3 and (day_pct or 0) >= -0.3:
-        actions.append(f"近月基差 {near_rate:.2f}% 且价格止跌：可小比例锁价（≤近月用量 20%），敞口大头仍留现货。")
-    if near_rate is not None and near_rate <= 1:
-        actions.append(f"近月基差只有 {near_rate:.2f}%：现货定价权转强，适合压价谈长单公式。")
-    if not actions or (streak_dir == "跌" and streak_len >= 2):
-        actions.append("现货按需分批买，未锁敞口保持未来 1–2 个月用量的 30%–50%；不锁固定价、不建多头套保。")
-    if streak_dir == "跌" and streak_len >= 4:
-        actions.append(f"已连跌 {streak_len} 日：分批节奏可略加密，但不一次性锁满。")
-    actions = actions[:3]
-
+def build_html(f, *, preview=False):
+    data_date = report_date(f)
+    tone_line, actions, basis_note = make_summary(f, data_date)
     movers = [f"{it['品种']} {fmt_pct(it['涨跌幅_pct'])}" for it in f["items"]
-              if it.get("涨跌幅_pct") is not None and abs(it["涨跌幅_pct"]) >= 3]
+              if is_current_mover(it, data_date)]
 
     by_sector = {}
     for it in f["items"]:
@@ -99,38 +70,45 @@ def build_html(f):
 
     rows = []
     for sec in sectors:
-        rows.append(f'<tr class="sec"><td colspan="4">{sec}</td></tr>')
+        rows.append(f'<tr class="sec"><td colspan="4">{escape(sec)}</td></tr>')
         for it in by_sector[sec]:
-            stale = "" if it.get("是最新报价日") else f' <span class="stale">({it["报价日"][5:]}报价)</span>'
+            quote_day = it.get("报价日")
+            stale = "" if quote_day == data_date else (
+                f' <span class="stale">({escape(quote_day[5:])}报价)</span>' if quote_day
+                else ' <span class="stale">(报价日未知)</span>'
+            )
             t5 = (it.get("trend") or {}).get("chg_5obs_pct")
             d = it.get("涨跌幅_pct")
             rows.append(
-                f"<tr><td>{it['品种']}{stale}</td>"
-                f'<td class="n">{fmt_price(it["均价"], it["单位"])}</td>'
+                f"<tr><td>{escape(it['品种'])}{stale}</td>"
+                f'<td class="n">{escape(fmt_price(it["均价"], it["单位"]))}</td>'
                 f'<td class="n {cls(d)}">{fmt_pct(d)}</td>'
                 f'<td class="n {cls(t5)}">{fmt_pct(t5)}</td></tr>')
-    today = date.today()
+    label = "（历史预览，请勿发送）" if preview else ""
     html = f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
-<title>锂价日报 {today:%Y-%m-%d}</title><style>{CSS}</style></head><body>
-<h1>锂价日报 · {today:%m-%d}</h1>
-<div class="sub">数据日 {data_date}｜SMM 现货报价 + 广期所期货结算（同日对齐）｜全品类 {len(f['items'])} 个</div>
+<title>锂价日报 {data_date}{label}</title><style>{CSS}</style></head><body>
+<h1>锂价日报 · {data_date[5:]}{label}</h1>
+<div class="sub">数据日 {data_date}｜SMM 现货报价｜期货结算口径见页脚｜全品类 {len(f['items'])} 个</div>
 <p class="tone">{tone_line}</p>
 <div class="box"><div class="bt">今日操作</div><ol>{''.join(f'<li>{a}</li>' for a in actions)}</ol></div>
-{f'<p class="movers">异动（单日 ≥3%）：{"；".join(movers)}</p>' if movers else ''}
+{f'<p class="movers">异动（单日 ≥3%）：{escape("；".join(movers))}</p>' if movers else ''}
 <table><thead><tr><th>品类</th><th style="text-align:right">价格</th>
 <th style="text-align:right">日涨跌</th><th style="text-align:right">近5日</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
-<p class="foot">口径：均价为 SMM 报价区间中值；基差为现货减期货结算价，近月基差对 LC2611、主连基差对 LC2701，两者差额主要为月差，不可直接当锁价窗口。周频品种标注其报价日。涨跌幅「—」表示该品种当日无涨跌数据。</p>
+<p class="foot">口径：均价取 SMM 报价区间中值；基差率＝（现货－同日结算价）÷现货。{basis_note} 主连按数据源当日对应合约标识，换月前后不可当作同一合约比较。旧报价标注报价日；「—」表示缺数据。</p>
 </body></html>"""
     return html, tone_line, actions
 
 
 async def render(html, out):
-    from playwright.async_api import async_playwright
+    from playwright.async_api import Error as BrowserError, async_playwright
     async with async_playwright() as pw:
-        b = await pw.chromium.launch()
+        try:
+            b = await pw.chromium.launch()
+        except BrowserError as exc:
+            raise RuntimeError("Chromium 无法启动，请检查 Playwright 与已安装的浏览器") from exc
         pg = await b.new_page()
-        await pg.set_content(html, wait_until="networkidle")
+        await pg.set_content(html, wait_until="load")
         await pg.pdf(path=str(out), format="A4", print_background=True,
                      display_header_footer=True,
                      header_template='<div style="height:0"></div>',
@@ -140,20 +118,31 @@ async def render(html, out):
 
 
 def main():
-    if "--no-collect" not in sys.argv:
-        collect()
-    f = json.loads(FACTS.read_text(encoding="utf-8"))
-    html, tone_line, actions = build_html(f)
-    data_date = f["items"][0]["报价日"]
-    li = next(i for i in f["items"] if i["品种"] == "电池级碳酸锂")
-    data_date = li["报价日"]
-    OUTDIR.mkdir(exist_ok=True)
-    out = OUTDIR / f"锂价日报_{data_date}.pdf"
-    asyncio.run(render(html, out))
-    print(tone_line)
+    preview = "--no-collect" in sys.argv
+    try:
+        if not preview:
+            collect()
+        f = json.loads(FACTS.read_text(encoding="utf-8"))
+        data_date = report_date(f, live=not preview)
+        html, tone_line, actions = build_html(f, preview=preview)
+        OUTDIR.mkdir(parents=True, exist_ok=True)
+        prefix = "预览_锂价日报" if preview else "锂价日报"
+        out = (OUTDIR / f"{prefix}_{data_date}.pdf").resolve()
+        with TemporaryDirectory(dir=OUTDIR) as tmp:
+            draft = Path(tmp) / "brief.pdf"
+            asyncio.run(render(html, draft))
+            with draft.open("rb") as generated:
+                if generated.read(5) != b"%PDF-":
+                    raise ValueError("渲染未产出有效的 PDF 文件")
+            draft.replace(out)
+    except (OSError, ValueError, KeyError, TypeError, ImportError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        print(f"日报生成失败：{exc}", file=sys.stderr)
+        return 2
+    print(("历史预览｜" if preview else "") + tone_line)
     print("今日操作：" + actions[0])
     print(out)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

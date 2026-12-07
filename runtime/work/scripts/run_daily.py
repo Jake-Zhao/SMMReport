@@ -135,6 +135,8 @@ def main():
                         help='沿用 out-dir 里已有的采集结果，不重新采集')
     parser.add_argument('--no-exact', action='store_true',
                         help='不做逐品种精确取数（快，但有跨日风险）')
+    parser.add_argument('--facts-only', action='store_true',
+                        help='生成事实包后退出，供固定版日报使用')
     args = parser.parse_args()
 
     out_dir = os.path.abspath(args.out_dir or ('demo_out' if args.demo else 'data'))
@@ -195,6 +197,10 @@ def main():
     rc_verify = _run('verify_external_benchmark.py',
                      [os.path.join(out_dir, 'lithium_daily.csv')], out_dir)
 
+    if args.facts_only and rc_verify not in (0, 4):
+        print(f'[ERROR] 数据一致性校验失败（退出码 {rc_verify}），不产出简报事实包')
+        return 2
+
     # 3. 事实包：只做确定性计算（涨跌、趋势、成本传导、基差），不下结论
     facts_path = os.path.join(out_dir, 'facts.json')
     narr_path = os.path.join(out_dir, 'narrative.json')
@@ -204,6 +210,9 @@ def main():
     if rc_facts != 0:
         print('[ERROR] 事实包生成失败，终止')
         return rc_facts
+
+    if args.facts_only:
+        return 0
 
     # 4. 叙事校验：narrative.json 由 agent 读取 facts.json 撰写，
     #    此处核对指纹、占位符、手写数字、方向、claims、跨日风险声明。
