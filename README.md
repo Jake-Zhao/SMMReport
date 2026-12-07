@@ -62,3 +62,8 @@ python runtime/work/scripts/run_daily.py --demo --facts-only --out-dir "$(mktemp
 cd runtime
 python brief_pdf.py --no-collect   # 需已安装 Playwright Chromium；只读现有事实包生成预览
 ```
+
+## 采购市场证据 Agent
+
+独立只读 CLI 和本地 MCP，不改变现行日报定时任务、不写采购单据。
+[试运行方法、RAG 与采购上下游对接设计](docs/procurement-market-agent.md)。
