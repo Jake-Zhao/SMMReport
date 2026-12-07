@@ -1,0 +1,145 @@
+---
+name: lithium-daily-brief
+description: "锂价日报：每个工作日采集 SMM 全品类现货价（55 个品种、8 大板块）与广期所期货结算价，生成定版 2 页 A4 PDF 日报（定调 + 今日操作 + 异动 + 全品类价格表），聊天与 Gmail 邮箱双发给采购团队。含确定性定调/操作规则、基差口径、邮件发送与核查流程、定时任务定义。用于锂价日报的日常生成、发送、补发、改版与故障排查。"
+metadata:
+  version: "1.1.0"
+  requires:
+    - "python>=3.9"
+    - "openpyxl"
+    - "playwright（Chromium，PDF 渲染）"
+    - "Gmail 连接器（hatch_gws_cli）"
+---
+
+# 锂价日报（Lithium Daily Brief）
+
+给动力电池企业采购团队的每日锂价简报。立场是**买方**：我方是原材料消费者，
+跌价是利好、涨价是成本压力。日报只回答三件事：今天什么调、今天怎么买、哪些品类异动。
+不要写成市场评论，不要加长报告——Jake 已明确否决重型报告（深度报告只作规则底稿存档）。
+
+## 目录布局
+
+```
+lithium-daily-brief/
+├── SKILL.md              ← 本文件
+├── DISTILLED.md          ← 本技能的来历：全部决策、口径与纠错记录（改版前必读）
+├── runtime/              ← 现行运行包（脚本的工作目录就长这样）
+│   ├── brief_pdf.py      ← 现行入口：采集 + 生成 PDF，stdout 输出三行
+│   ├── daily_brief.py    ← 文本版（已被 PDF 版取代；brief_pdf 从它 import collect()）
+│   ├── work/             ← lithium-daily-report 工具包工作副本
+│   │   └── data/         ← facts.json、metal_prices.db（历史库）、期货结算史
+│   └── briefs/           ← 产出的日报 PDF（锂价日报_<数据日>.pdf）
+├── toolkit/lithium-daily-report/  ← 工具包 v1.3.4 原始版（未改动，作对照与重置用）
+├── references/           ← 《锂价深度分析》PDF/HTML：操作规则的来源（第 7 章）
+└── cron/                 ← 定时任务定义（时间、正文全文、投递目标）
+```
+
+运行时把 `runtime/` 整体放到工作区（现行部署在 `~/workspace/lithium-report/`，
+其中 `work/`、`brief_pdf.py`、`daily_brief.py`、`briefs/` 与此一一对应），
+脚本用相对路径找 `work/data/facts.json`，不要拆散。
+
+## 每日流程（定版，勿改）
+
+1. **生成**：`cd <runtime> && /home/hatch/workspace/puraio-it-workshop/.venv/bin/python brief_pdf.py`，约 5 分钟。
+   必须用这个 venv 的 python：系统 `python3` 找不到 playwright
+   （`PYTHONNOUSERSITE=1` 时连 `~/.local` 的用户包也被忽略），
+   2026-11-24 至 11-26 连着三天首次运行都因此失败，改用 venv 后才跑成；
+   定时任务正文已于 2026-11-27 改为 venv 命令。
+   内部先跑工具包 `work/scripts/run_daily.py` 做 SMM 采集 + 广期所结算对齐 +
+   `build_facts.py` 写 `work/data/facts.json`，再渲染 PDF。
+   - `run_daily.py` 在叙事环节以**退出码 3** 停下（NEED_NARRATIVE）是**预期行为**，
+     facts.json 在那之前已落盘；`daily_brief.collect()` 只认退出码 0/3 为成功。
+   - 脚本 stdout 固定三行：定调行 / 今日操作首条 / PDF 绝对路径。
+   - 脚本以非零退出或输出以「⚠️」开头 = 当日无日报：把失败行原样报 Jake、
+     说明次日再试，**不许拿旧 PDF 冒充、不许发邮件**。
+2. **交付前核查**：facts 的品种数应为 **55 个齐全**（采集偶发缺项，曾缺 6 个基础金属，
+   重跑一轮即齐）；周频品种（电芯 4 个、锂电铜箔加工费、非洲锂辉石指数等）
+   报价日滞后于数据日是**正常**，不是漏更新。
+   数据日 = 电池级碳酸锂的报价日，PDF 文件名取它。
+3. **聊天发送**：正文**只放定调 + 今日操作两行**，再附 PDF
+   （`![锂价日报](sandbox://<PDF 绝对路径>)`）。不贴价格表文字、不加分析。
+4. **邮箱发送**：见下方「邮件发送能力」。正文与聊天完全相同（两行），带 PDF 附件。
+5. 数据日不是上一交易日（节假日无新报价）时照常双发，PDF 内已注明，无需额外解释。
+
+## 定调与操作规则（确定性，代码在 brief_pdf.py / daily_brief.py）
+
+规则源自深度报告第 7 章，改规则先改代码、再改这里，两处必须一致。
+
+**定调**（按优先级）：
+- 碳酸锂连跌 ≥2 日 → 「下行未止，碳酸锂连跌 N 日」
+- 连涨 ≥2 日 → 「反弹中，碳酸锂连涨 N 日（待确认）」
+- 当日涨幅 ≥0 但趋势仍为跌 → 「跌势暂停，止跌观察」
+- 近 5 日涨跌幅绝对值 ≤1.5% → 「横盘企稳」
+- 其余 → 「方向未明，震荡看待」
+
+**今日操作**（最多 3 条，按顺序触发）：
+- 碳酸锂单日跌幅 ≥3% → 不在大跌日抄底，等明日确认再动
+- 近月基差率 ≥3% 且价格止跌（当日涨幅 ≥ −0.3%）→ 可小比例锁价（≤近月用量 20%），大头仍留现货
+- 近月基差率 ≤1% → 现货定价权转强，适合压价谈长单公式
+- 默认 → 现货按需分批买，未锁敞口保持未来 1–2 个月用量的 30%–50%；不锁固定价、不建多头套保
+- 连跌 ≥4 日 → 在默认条之外补一条：分批节奏可略加密，但不一次性锁满
+
+**基差口径（不可混用）**：基差 = 现货 − 期货结算价，必须**同日对齐**
+（这正是定时定在 17:50 的原因：广期所 15:00 收盘、当日结算价傍晚才齐）。
+主连基差必须拆成**近月基差 + 月差**再解读，差额多为月差，
+不许把主连基差直接当锁价窗口。锁价判断只看近月基差率。
+
+## 邮件发送能力（本技能的配置）
+
+- **通道**：Gmail 连接器 CLI（发件账号 ericzhang4102c@gmail.com）。
+  Outlook 路径已弃用——个人域名发件会被 AESC 企业网关静默拦截
+  （2026-11-05、11-09 两次核实「已发出」但收件人从未收到、无退信），不要再走。
+- **收件人（4 人，AESC）**：
+  `yulong.zhao1@aesc-group.com, qifei.zhong@aesc-group.com, hui.liu7@aesc-group.com, ming.tang3@aesc-group.com`
+- **命令**：
+  ```bash
+  /opt/hatch/bin/hatch_gws_cli gmail +send \
+    --to 'yulong.zhao1@aesc-group.com,qifei.zhong@aesc-group.com,hui.liu7@aesc-group.com,ming.tang3@aesc-group.com' \
+    --subject '锂价日报 <数据日>' \
+    --body '<定调行>
+  今日操作：<首条>' \
+    --attach '<PDF 绝对路径>'
+  ```
+- **发送核查（铁律，2026-11-10 误报教训）**：发送命令中断或结果不明确时，
+  **先查已发送再下结论**，不许直接判失败、不许盲目重发：
+  ```bash
+  /opt/hatch/bin/hatch_gws_cli gmail +triage --query 'subject:锂价日报 <数据日>' --max 3 --format json
+  ```
+  查到即视为成功；确实查不到，才在聊天消息末尾补一行
+  「（注：今日邮箱发送失败，PDF 先在此查收）」。
+- **授权实情（2026-11-16 Jake 截图 + 产品文档订正，此前说法作废）**：
+  Jake 已三令「邮件发送始终授权，不用再问」——执行时不要在聊天里逐封向他确认，
+  直接发。但 Gmail 发信确认卡**只有「发送 / 不发送」两个键，没有「始终允许」选项**，
+  且本任务的 Gmail 常设许可至今未建立（在册的只有 yulong 单收件人许可与一条已弃用的
+  Outlook 任务级许可），所以定时任务发信时仍会弹卡、需要 Jake 点一次「发送」。
+  - 不许再告诉 Jake「在卡片上选始终允许」——那个选项不存在，是助手臆测，已被截图证伪。
+  - 常设许可统一在「设置 > 权限」管理，助手只有只读查看权、不能代建。
+  - 若某日权限状态变化（list_active 出现 Gmail + Lithium Daily Brief 任务级许可），
+    以实测为准更新本节。
+
+## 定时任务
+
+- 工作日周一至周五 **17:50（Asia/Shanghai，钉死、不弹性）**。
+  13 点档曾被否决：基差依赖当日结算价，13 点跑只能用昨日结算，口径就错了。
+- 定义全文见 `cron/lithium-daily-brief-cron.md`（含任务正文六步、投递目标、
+  connector 权限预测），重建任务时照抄，不要凭记忆改写。
+- 任务关联目标 `lithium-daily-brief`；运行日志写当日 `~/memory/YYYY-MM-DD.md`
+  （时间戳一律 UTC+8）。
+
+## 已踩过的坑
+
+- 两路采集进程并发写同一个 `work/data/`（服务重启导致）→ 发现时杀掉较晚启动的一路。
+- 把发送命令的「中断」误报成「发送失败」（2026-11-10，实际已发出）→ 见上方核查铁律。
+- facts.json 结构：`items[]`（品种/板块/均价/单位/涨跌幅_pct/报价日/
+  trend{streak_dir, streak_len, chg_5obs_pct}）、`basis[]`（电池级碳酸锂：
+  近月基差率_pct、基差率_pct、月差）、`meta`（report_date、counts、futures_date）。
+  改解析代码前先按这个结构核对。
+- PDF 渲染依赖 Playwright Chromium；渲染失败先查 Chromium 是否可用，再查数据。
+  若报 `ModuleNotFoundError: playwright`，先确认用的是 venv python
+  （见上「每日流程」第 1 步），不要在系统 python3 上重装。
+
+## 相关
+
+- 工具包自身的说明在 `toolkit/lithium-daily-report/SKILL.md` 与 `README.md`
+  （它产单页 HTML 日报 + Excel；本技能的日报 PDF 是在其 facts 之上的定版短版，
+  两者不要混用）。
+- 全部来历与逐日定调存档见 `DISTILLED.md`。

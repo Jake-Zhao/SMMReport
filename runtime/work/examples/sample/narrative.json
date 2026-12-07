@@ -1,0 +1,471 @@
+{
+ "refs": {
+  "li": "电池级碳酸锂",
+  "lfp": "磷酸铁锂 2.50g/cm³",
+  "tern": "6系三元材料（单晶/动力型）",
+  "afr": "非洲锂辉石精矿（CIF中国）指数",
+  "lihex": "六氟磷酸锂",
+  "lioh": "电池级氢氧化锂（粗颗粒）",
+  "cell": "方形磷酸铁锂电芯 100Ah",
+  "tcell": "6系方形三元电芯 114Ah",
+  "cuf": "锂电铜箔加工费 6μm",
+  "nis": "电池级硫酸镍",
+  "cof": "钴粉（200目/国产）",
+  "ni": "SMM 1#电解镍",
+  "cu": "SMM 1#电解铜",
+  "al": "SMM A00铝",
+  "zn": "SMM 0#锌锭",
+  "sn": "SMM 1#锡",
+  "pb": "SMM 1#铅锭"
+ },
+ "h1": "碳酸锂现货连跌 {{li@trend.streak_len|n}} 日、单日下跌 {{li@涨跌幅_pct|ap2}} 再创窗口新低，基差率收窄至 {{basis:li@基差率_pct|p2}}；三元材料连跌 {{tern@trend.streak_len|n}} 个观测日",
+ "lead": "电池级碳酸锂今日下跌 {{li@涨跌|a}} 元/吨（{{li@涨跌幅_pct|sp2}}）至 {{li@均价|n}} 元/吨，已连跌 {{li@trend.streak_len|n}} 个观测日；按单耗折算，磷酸铁锂每吨原料成本约减少 {{cost.lfp_cost_delta_per_t|a}} 元，对我方是成本利好。价格再创 {{li@trend.sample_days|n}} 个交易日窗口新低，位于 {{li@trend.percentile|n}} 分位，近五个观测日累计 {{li@trend.chg_5obs_pct|sp2}}。{{meta.counts.品种数|n}} 个品种中 {{meta.counts.跌|n}} 个下跌、{{meta.counts.涨|n}} 个上涨、{{meta.counts.平|n}} 个持平或涨跌额缺失；锂盐、锂资源和电芯成品以下跌为主。<b>期现方面</b>：碳酸锂主连结算价 {{basis:li@期货涨跌幅_pct|sp2}}，跌幅小于现货，现货高于主连结算价 {{basis:li@基差|n}} 元/吨，基差率由 {{basis:li@前一日基差率_pct|p2}} 收窄 {{basis:li@基差率变动_pct点|ad2}} 个百分点至 {{basis:li@基差率_pct|p2}}；其中月差占 {{basis:li@月差_pct|p2}}，现货对近月合约的基差仅 {{basis:li@近月基差率_pct|p2}}，低于 {{assumptions.BASIS_THRESHOLD_PCT|p0}} 阈值。月差是期限结构，不能直接读成套保的价格优势。{{tern@品种|raw}}连跌 {{tern@trend.streak_len|n}} 个观测日，位于区间 {{tern@trend.percentile|n}} 分位，对我方三元采购是利好。<b>建议</b>：现货按需分批采购；新增碳酸锂套保只做小比例分批，并先确认套保合约月份；三元分批补库。",
+ "kpi": {
+  "li": "成本下行，价格再创窗口新低",
+  "lfp": "传导率 {{cost.lfp_pass_rate_pct|n}}%，成本下行",
+  "tern": "连跌 {{tern@trend.streak_len|n}} 个观测日，采购利好",
+  "basis": "基差收窄，近月基差低于阈值，主连基差以月差为主"
+ },
+ "data_note": "本期为事后补做的 {{meta.report_date|raw}} 日报。电池级碳酸锂、工业级碳酸锂、电池级硫酸镍、电解钴，以及铝、铅、锌、镍、锡的当日价格，不是当日采集的快照，而是事后从 SMM 行情页的历史序列补入，并用相邻报价日的价格与涨跌额互相核对过；其余品种取自采集时的行情页。全部 {{meta.date_consistency.total|n}} 个品种的报价日都是 {{meta.report_date|raw}}，没有跨日品种。涨跌额缺失的品种不能当作已确认持平，包括锂辉石精矿（CIF中国）指数、电池级金属锂、硫酸钴、电池级硫酸锰（出厂价）、电解钴、6系三元前驱体（单晶/动力型）、磷酸铁、磷酸锰铁锂、低端与中端动力人造石墨。历史深度不一致：锂电材料 {{li@trend.sample_days|n}} 个交易日，基础金属 {{al@trend.sample_days|n}} 个，电芯成品仅 {{cell@trend.sample_days|n}} 个；分位和连涨连跌天数都按各品种自己的窗口计算，不同品种之间不可横向比较。基差统一用期货主连结算价与现货同日价计算；本期期货结算价取自下一交易日行情接口里的昨结算价，前一日基差用已保存的上一交易日结算价，基差只有相邻两日对比，不足以判断趋势。期限结构（现期基差与月差）目前只拆解了碳酸锂，其他品种的基差同样可能含月差。",
+ "chain": {
+  "title": "产业链涨跌分布：锂盐 {{board_tally.锂盐.品种数|n}} 个品种中 {{board_tally.锂盐.跌|n}} 个下跌，锂资源 {{board_tally.锂资源.跌|n}} 个下跌，正极材料 {{board_tally.正极材料.跌|n}} 个下跌，电芯成品 {{board_tally.电芯成品.跌|n}} 个全部下跌，负极无上涨下跌记录",
+  "caption": "碳酸锂、氢氧化锂全线下跌，六氟磷酸锂、氟化锂同步走弱；镍钴盐小幅下行；基础金属涨跌互现，多数小幅波动"
+ },
+ "t1": {
+  "title": "碳酸锂现货连跌再创窗口新低：期货跌幅小于现货，基差率收窄至 {{basis:li@基差率_pct|p2}}",
+  "note": "成本、趋势、期货三个角度",
+  "fig_a": "电池级碳酸锂报 {{li@均价|n}} 元/吨，单日 {{li@涨跌|s}} 元；{{lioh@品种|raw}}下跌 {{lioh@涨跌|a}} 元/吨，锂盐 {{board_tally.锂盐.品种数|n}} 个品种中 {{board_tally.锂盐.跌|n}} 个下跌，其余 {{board_tally.锂盐.平|n}} 个（电池级金属锂）涨跌额缺失",
+  "fig_b": "锂资源 {{board_tally.锂资源.品种数|n}} 个品种中 {{board_tally.锂资源.跌|n}} 个下跌：{{afr@品种|raw}}下跌 {{afr@涨跌幅_pct|ap2}}，云母与磷锂铝石全部下跌；锂辉石精矿（CIF中国）指数涨跌额缺失",
+  "body": "<b>对我方的影响（成本下行，利于采购）</b>：电池级碳酸锂今日下跌 {{li@涨跌|a}} 元/吨（{{li@涨跌幅_pct|sp2}}）至 {{li@均价|n}} 元/吨，按磷酸铁锂单耗 {{assumptions.LFP_LI2CO3_INTENSITY|d3}} 吨碳酸锂/吨折算，我方每吨磷酸铁锂的原料成本约减少 {{cost.lfp_cost_delta_per_t|a}} 元。放进历史看：{{li@trend.window_low_date|raw}} 再创 {{li@trend.sample_days|n}} 个交易日窗口新低，位于 {{li@trend.percentile|n}} 分位，窗口累计 {{li@trend.chg_window_pct|sp2}}，近五个观测日累计 {{li@trend.chg_5obs_pct|sp2}}。此前一段走势为上涨，现已转为连续下跌的第 {{li@trend.streak_len|n}} 日，下跌是否延续，还不能仅凭这几日判断。<b>期货与现货</b>：碳酸锂主连结算价今日 {{basis:li@期货涨跌幅_pct|sp2}}，跌幅小于现货，现货高于期货主连结算价 {{basis:li@基差|n}} 元/吨，基差率由 {{basis:li@前一日基差率_pct|p2}} 收窄 {{basis:li@基差率变动_pct点|ad2}} 个百分点到 {{basis:li@基差率_pct|p2}}，收窄的原因是现货比期货跌得更多。其中月差 {{basis:li@月差_pct|p2}}（近月合约 {{basis:li@近月合约|raw}} 比主力合约 {{basis:li@主力合约|raw}} 的结算价高 {{basis:li@月差|n}} 元/吨），现货对近月合约的现期基差 {{basis:li@近月基差率_pct|p2}}（{{basis:li@近月基差|n}} 元/吨），低于 {{assumptions.BASIS_THRESHOLD_PCT|p0}} 阈值；没有保存前一日的近月基差，不能判断它是在收窄还是扩大。<b>上游同步走弱</b>：{{afr@品种|raw}}下跌 {{afr@涨跌|a}} 美元/吨，已连跌 {{afr@trend.streak_len|n}} 个观测日；{{lihex@品种|raw}}下跌 {{lihex@涨跌|a}} 元/吨，已连跌 {{lihex@trend.streak_len|n}} 个观测日，它与氟化锂、金属锂属电解液链上游，我方不直接采购，仅通过电解液价格间接受影响。",
+  "advice": [
+   {
+    "h": "现货采购：价格在窗口低位，分批采购、不集中追入",
+    "t": "现货位于区间 {{li@trend.percentile|n}} 分位，已连跌 {{li@trend.streak_len|n}} 个观测日，方向尚未确认。建议把本月尚未锁价的需求分批采购，可以适度提前一部分，但不一次性囤货；下行如果延续，后面还有更低的价格。"
+   },
+   {
+    "h": "碳酸锂套保：基差已收窄，不追加，先确认合约月份",
+    "t": "主连基差率 {{basis:li@基差率_pct|p2}}，较前一日收窄 {{basis:li@基差率变动_pct点|ad2}} 个百分点，其中月差 {{basis:li@月差_pct|p2}}、现货对近月合约的基差 {{basis:li@近月基差率_pct|p2}}，低于 {{assumptions.BASIS_THRESHOLD_PCT|p0}} 阈值。月差是期限结构，不是现货与期货的错价，不能当作多头套保的价格优势；现货仍在下行，多头套保头寸在价格继续下跌时会产生浮亏。建议如已有头寸则维持，新增只做小比例分批，并先确认套保合约月份。"
+   },
+   {
+    "h": "长单价格公式：不把今天的价格写成固定价",
+    "t": "现货连续下跌至窗口低位，与供应商谈长单时，不宜把今天的价格直接写成固定价；优先采用“期货价 + 基差”或随行就市的公式，把基差波动单独约定。"
+   }
+  ]
+ },
+ "t2": {
+  "title": "磷酸铁锂与三元材料同步下跌：三元绝对降幅更大，磷酸铁锂降幅比例更大，两条路线相差 {{cost.route_gap_abs|n}} 元/吨",
+  "note": "路线价格对比",
+  "fig": "正极材料 {{board_tally.正极材料.品种数|n}} 个品种中 {{board_tally.正极材料.跌|n}} 个下跌：铁锂系与三元材料全部下跌，前驱体、磷酸铁、磷酸锰铁锂涨跌额缺失",
+  "body": "<b>对我方的影响（两条路线同步下行）</b>：磷酸铁锂各压实密度档位同步下跌，{{lfp@品种|raw}}下跌 {{lfp@涨跌|a}} 元/吨（{{lfp@涨跌幅_pct|sp2}}），碳酸锂折算的成本减少约 {{cost.lfp_cost_delta_per_t|a}} 元/吨，传导率约 {{cost.lfp_pass_rate_pct|n}}%，即降幅略大于锂价折算的成本降幅；单耗是行业经验值，日度涨跌又受报价取整影响，这个比例只作方向参考。{{tern@品种|raw}}下跌 {{tern@涨跌|a}} 元/吨（{{tern@涨跌幅_pct|sp2}}），绝对降幅大于磷酸铁锂，但按比例磷酸铁锂降得更多；三元已连跌 {{tern@trend.streak_len|n}} 个观测日，窗口累计 {{tern@trend.chg_window_pct|sp2}}，位于区间 {{tern@trend.percentile|n}} 分位。成本端同步走低：{{cof@品种|raw}}下跌 {{cof@涨跌|a}} 元/吨（{{cof@涨跌幅_pct|sp2}}），{{nis@品种|raw}}下跌 {{nis@涨跌|a}} 元/吨（{{nis@涨跌幅_pct|sp2}}），镍钴锰盐 {{board_tally.镍钴锰盐.品种数|n}} 个品种中 {{board_tally.镍钴锰盐.跌|n}} 个下跌，其余 {{board_tally.镍钴锰盐.平|n}} 个（硫酸钴、电池级硫酸锰、电解钴）涨跌额缺失，不能当作已确认持平。",
+  "advice": [
+   {
+    "h": "三元补库：分批，不集中一次",
+    "t": "三元采购成本在下降，但下行已持续 {{tern@trend.streak_len|n}} 个观测日，位于区间 {{tern@trend.percentile|n}} 分位，仍可能继续走低。建议分批补库，保留向下的价格弹性。若产线可在技术和客户认证允许的范围内切换，可短期适度提高三元采购占比。"
+   },
+   {
+    "h": "谈判筹码：铁锂传导已足，三元侧可争取",
+    "t": "磷酸铁锂今日降幅已略超过碳酸锂折算的成本降幅（传导率约 {{cost.lfp_pass_rate_pct|n}}%），再以锂价为由要求铁锂降价的空间有限；三元材料窗口累计 {{tern@trend.chg_window_pct|sp2}}，小于碳酸锂的 {{li@trend.chg_window_pct|sp2}}，且已连跌 {{tern@trend.streak_len|n}} 个观测日，可作为向正极厂争取三元锁价或下调价格的依据之一。"
+   },
+   {
+    "h": "电芯售价环境：下行快于原料，关注利润缓冲",
+    "t": "{{cell@品种|raw}}下跌 {{cell@涨跌幅_pct|ap2}}，{{tcell@品种|raw}}下跌 {{tcell@涨跌幅_pct|ap2}}，降幅都大于磷酸铁锂和三元材料今日的降幅，原料降价的红利可能被下游报价下行部分吸收；判断两条路线的相对优势时，需要同时看原料和电芯两端的变化。"
+   }
+  ]
+ },
+ "t3": {
+  "title": "基础金属涨跌互现，辅材基本不动，负极无涨跌记录：成本端偏松，但电芯报价降幅大于原料",
+  "note": "辅材、基础金属与成品",
+  "fig": "近五个报价日走势：碳酸锂在 {{li@trend.window_low_date|raw}} 再创窗口新低，负极无涨跌记录，辅材除铜箔加工费外基本不动",
+  "body": "<b>对我方的影响（成本端偏松，无新增涨价压力）</b>：基础金属 {{board_tally.基础金属.品种数|n}} 个品种中 {{board_tally.基础金属.跌|n}} 个下跌、{{board_tally.基础金属.涨|n}} 个上涨、{{board_tally.基础金属.平|n}} 个持平，涨跌幅中位数 {{board_tally.基础金属.涨跌幅中位数_pct|sp2}}：{{cu@品种|raw}}下跌 {{cu@涨跌|a}} 元/吨，{{sn@品种|raw}}下跌 {{sn@涨跌|a}} 元/吨（{{sn@涨跌幅_pct|ap2}}），{{ni@品种|raw}}下跌 {{ni@涨跌|a}} 元/吨，{{al@品种|raw}}上涨 {{al@涨跌|a}} 元/吨，{{pb@品种|raw}}上涨 {{pb@涨跌|a}} 元/吨，{{zn@品种|raw}}持平。四大辅材 {{board_tally.四大辅材.品种数|n}} 个品种中只有{{cuf@品种|raw}}上涨 {{cuf@涨跌|a}} 元/吨（{{cuf@涨跌幅_pct|sp2}}），其余 {{board_tally.四大辅材.平|n}} 个涨跌为零；铜箔加工费上调与铜价小幅下跌方向不一致，单日数据不足以判断趋势。负极材料 {{board_tally.负极材料.品种数|n}} 个品种无上涨也无下跌记录，其中低端与中端动力人造石墨涨跌额缺失，不能当作已确认持平。下游方面，{{cell@品种|raw}}下跌 {{cell@涨跌幅_pct|ap2}}，{{tcell@品种|raw}}下跌 {{tcell@涨跌幅_pct|ap2}}，降幅大于磷酸铁锂和三元材料今日的降幅。我方处在“上游原料走低、下游电芯报价降得更快”的夹层，原料降价的红利能否保留，要看后续电芯报价和客户谈价。",
+  "advice": [
+   {
+    "h": "辅材按需采购，不囤货",
+    "t": "负极与绝大部分辅材价格不动，没有普遍的涨价压力，按需采购即可，不必囤货。{{cuf@品种|raw}}单日上调，若合同中的铜箔加工费随行就市，应核对是否已按新价执行；加工费联动条款仍应按铜箔、铝箔分别约定。"
+   },
+   {
+    "h": "电芯报价：先测算原料降价的缓冲，再与客户谈价",
+    "t": "电芯成品报价降幅大于原料端，客户提出降价诉求的可能性上升。建议先用碳酸锂、铁锂和三元的降幅测算成本缓冲，再与客户谈价，不要主动让利到超过原料降幅。"
+   },
+   {
+    "h": "成本口径：给客户看组合变化",
+    "t": "与客户沟通成本时，同时给出碳酸锂、三元、镍钴同步下行与基础金属涨跌互现的组合变化，而不是只看锂价；本表的逐品种价格和涨跌幅可作为附件。"
+   }
+  ]
+ },
+ "basis": {
+  "title": "基差视角：碳酸锂主连基差率由 {{basis:li@前一日基差率_pct|p2}} 收窄到 {{basis:li@基差率_pct|p2}}，近月基差 {{basis:li@近月基差率_pct|p2}} 已低于阈值；镍、铜、铝仍在阈值之上，锌、铅现货略低于期货",
+  "rows": {
+   "li": "主连基差率 {{basis:li@基差率_pct|p2}}（较前一日 {{basis:li@前一日基差率_pct|p2}} 收窄 {{basis:li@基差率变动_pct点|ad2}} 个百分点）；近月基差 {{basis:li@近月基差率_pct|p2}} 低于阈值，月差 {{basis:li@月差_pct|p2}} 为期限结构，期货单日 {{basis:li@期货涨跌幅_pct|sp2}}；新增套保只做小比例分批，先确认套保合约月份",
+   "ni": "基差率 {{basis:ni@基差率_pct|p2}} 高于阈值，较前一日的 {{basis:ni@前一日基差率_pct|p2}} 扩大；现货下跌 {{ni@涨跌幅_pct|ap2}}，期货 {{basis:ni@期货涨跌幅_pct|sp2}}，近五个观测日 {{ni@trend.chg_5obs_pct|sp2}}，窗口累计 {{ni@trend.chg_window_pct|sp2}}，月差未拆解，先观察",
+   "cu": "基差率 {{basis:cu@基差率_pct|p2}} 高于阈值，较前一日的 {{basis:cu@前一日基差率_pct|p2}} 小幅扩大；现货下跌 {{cu@涨跌幅_pct|ap2}}，期货 {{basis:cu@期货涨跌幅_pct|sp2}}，近五个观测日 {{cu@trend.chg_5obs_pct|sp2}}，先观察",
+   "al": "基差率 {{basis:al@基差率_pct|p2}} 高于阈值，较前一日的 {{basis:al@前一日基差率_pct|p2}} 小幅扩大；现货上涨 {{al@涨跌幅_pct|ap2}}，期货基本持平，先观察",
+   "zn": "基差率 {{basis:zn@基差率_pct|p2}}，现货低于期货，较前一日的 {{basis:zn@前一日基差率_pct|p2}} 基本持平；现货持平，缺乏多头套保依据，以现货议价为主",
+   "sn": "基差率 {{basis:sn@基差率_pct|p2}}，低于阈值，较前一日的 {{basis:sn@前一日基差率_pct|p2}} 小幅收窄；现货下跌 {{sn@涨跌幅_pct|ap2}}，期货 {{basis:sn@期货涨跌幅_pct|sp2}}，同步大幅回落，以现货议价为主",
+   "pb": "基差率 {{basis:pb@基差率_pct|p2}}，现货略低于期货，较前一日的 {{basis:pb@前一日基差率_pct|p2}} 贴水幅度缩小；现货上涨 {{pb@涨跌幅_pct|ap2}}，以现货议价为主"
+  },
+  "advice": [
+   {
+    "h": "碳酸锂：基差收窄、近月基差低于阈值，不追加套保",
+    "t": "主连基差率 {{basis:li@基差率_pct|p2}}，较前一日收窄 {{basis:li@基差率变动_pct点|ad2}} 个百分点，其中月差 {{basis:li@月差_pct|p2}}、现货对近月合约的基差 {{basis:li@近月基差率_pct|p2}}，低于 {{assumptions.BASIS_THRESHOLD_PCT|p0}} 阈值；期货主连结算价单日 {{basis:li@期货涨跌幅_pct|sp2}}，跌幅小于现货，所以基差收窄主要来自现货下跌更多。建议如已有套保头寸则维持，新增只做小比例分批，先确认套保合约月份；需要连续几日观察月差和近月基差各自的变化。"
+   },
+   {
+    "h": "镍、铜、铝：基差率超阈值且小幅扩大，但现货方向未确认",
+    "t": "三者基差率都高于阈值，且较前一日小幅扩大，月差未拆解；现货今日铜 {{cu@涨跌幅_pct|sp2}}、铝 {{al@涨跌幅_pct|sp2}}、镍 {{ni@涨跌幅_pct|sp2}}。近五个观测日铜 {{cu@trend.chg_5obs_pct|sp2}}、铝 {{al@trend.chg_5obs_pct|sp2}}、镍 {{ni@trend.chg_5obs_pct|sp2}}，窗口累计分别为铜 {{cu@trend.chg_window_pct|sp2}}、铝 {{al@trend.chg_window_pct|sp2}}、镍 {{ni@trend.chg_window_pct|sp2}}。建议待现货走势更明确后再分批评估，不作为本期重点。"
+   },
+   {
+    "h": "数据局限：不据此建立大额头寸",
+    "t": "本节为单日快照，前一日基差由已保存的前一交易日结算价推算，本期期货结算价取自下一交易日行情接口的昨结算价；期限结构只拆解了碳酸锂，不含持仓和我方自身敞口数据。在拿到这些数据之前，不建议仅凭本表建立大额头寸。"
+   }
+  ]
+ },
+ "claims": [
+  {
+   "path": "li@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "li@涨跌幅_pct",
+   "lt": 0
+  },
+  {
+   "path": "li@trend.percentile",
+   "le": 10
+  },
+  {
+   "path": "li@trend.window_low_date",
+   "eq_path": "meta.report_date"
+  },
+  {
+   "path": "li@trend.chg_window_pct",
+   "lt": 0
+  },
+  {
+   "path": "li@trend.chg_5obs_pct",
+   "lt": 0
+  },
+  {
+   "path": "li@trend.prev_move_dir",
+   "eq": "涨"
+  },
+  {
+   "path": "li@trend.streak_dir",
+   "eq": "跌"
+  },
+  {
+   "path": "li@trend.streak_len",
+   "ge": 2
+  },
+  {
+   "path": "cost.lfp_cost_delta_per_t",
+   "lt": 0
+  },
+  {
+   "path": "cost.lfp_pass_rate_pct",
+   "gt": 100
+  },
+  {
+   "path": "cost.ternary_chg",
+   "lt_path": "cost.lfp_chg"
+  },
+  {
+   "path": "lfp@涨跌幅_pct",
+   "lt_path": "tern@涨跌幅_pct"
+  },
+  {
+   "path": "tern@trend.chg_window_pct",
+   "gt_path": "li@trend.chg_window_pct"
+  },
+  {
+   "path": "cell@涨跌幅_pct",
+   "lt_path": "lfp@涨跌幅_pct"
+  },
+  {
+   "path": "cell@涨跌幅_pct",
+   "lt_path": "tern@涨跌幅_pct"
+  },
+  {
+   "path": "tcell@涨跌幅_pct",
+   "lt_path": "lfp@涨跌幅_pct"
+  },
+  {
+   "path": "tcell@涨跌幅_pct",
+   "lt_path": "tern@涨跌幅_pct"
+  },
+  {
+   "path": "meta.counts.涨",
+   "eq": 3
+  },
+  {
+   "path": "meta.date_consistency.stale",
+   "eq": 0
+  },
+  {
+   "path": "basis:li@现货期货同日",
+   "eq": true
+  },
+  {
+   "path": "basis:li@高于阈值",
+   "eq": true
+  },
+  {
+   "path": "basis:li@基差率变动_pct点",
+   "lt": 0
+  },
+  {
+   "path": "basis:li@期货涨跌幅_pct",
+   "lt": 0
+  },
+  {
+   "path": "basis:li@期货涨跌幅_pct",
+   "gt_path": "li@涨跌幅_pct"
+  },
+  {
+   "path": "basis:li@基差方向",
+   "eq": "现货升水"
+  },
+  {
+   "path": "basis:li@近月基差率_pct",
+   "lt": 1
+  },
+  {
+   "path": "basis:li@月差_pct",
+   "gt": 0
+  },
+  {
+   "path": "basis:li@月差_pct",
+   "gt_path": "basis:li@近月基差率_pct"
+  },
+  {
+   "path": "basis:ni@高于阈值",
+   "eq": true
+  },
+  {
+   "path": "basis:ni@基差率变动_pct点",
+   "gt": 0
+  },
+  {
+   "path": "basis:cu@高于阈值",
+   "eq": true
+  },
+  {
+   "path": "basis:cu@基差率变动_pct点",
+   "gt": 0
+  },
+  {
+   "path": "basis:al@高于阈值",
+   "eq": true
+  },
+  {
+   "path": "basis:al@基差率变动_pct点",
+   "gt": 0
+  },
+  {
+   "path": "basis:al@期货涨跌幅_pct",
+   "lt": 0.1
+  },
+  {
+   "path": "basis:al@期货涨跌幅_pct",
+   "gt": -0.1
+  },
+  {
+   "path": "basis:zn@基差方向",
+   "eq": "现货贴水"
+  },
+  {
+   "path": "basis:zn@基差率变动_pct点",
+   "lt": 0.1
+  },
+  {
+   "path": "basis:zn@基差率变动_pct点",
+   "gt": -0.1
+  },
+  {
+   "path": "basis:sn@高于阈值",
+   "eq": false
+  },
+  {
+   "path": "basis:sn@基差率变动_pct点",
+   "lt": 0
+  },
+  {
+   "path": "basis:pb@基差方向",
+   "eq": "现货贴水"
+  },
+  {
+   "path": "basis:pb@基差率变动_pct点",
+   "gt": 0
+  },
+  {
+   "path": "tern@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "tern@trend.streak_dir",
+   "eq": "跌"
+  },
+  {
+   "path": "tern@trend.streak_len",
+   "ge": 10
+  },
+  {
+   "path": "tern@trend.percentile",
+   "le": 10
+  },
+  {
+   "path": "tern@trend.chg_window_pct",
+   "lt": 0
+  },
+  {
+   "path": "lfp@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "cof@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "nis@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "lioh@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "lihex@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "lihex@trend.streak_len",
+   "ge": 2
+  },
+  {
+   "path": "afr@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "afr@trend.streak_len",
+   "ge": 2
+  },
+  {
+   "path": "board_tally.锂资源.涨",
+   "eq": 0
+  },
+  {
+   "path": "board_tally.锂资源.跌",
+   "eq": 5
+  },
+  {
+   "path": "board_tally.锂盐.涨",
+   "eq": 0
+  },
+  {
+   "path": "board_tally.锂盐.跌",
+   "eq": 7
+  },
+  {
+   "path": "board_tally.锂盐.平",
+   "eq": 1
+  },
+  {
+   "path": "board_tally.镍钴锰盐.涨",
+   "eq": 0
+  },
+  {
+   "path": "board_tally.镍钴锰盐.跌",
+   "eq": 2
+  },
+  {
+   "path": "board_tally.镍钴锰盐.平",
+   "eq": 3
+  },
+  {
+   "path": "board_tally.正极材料.涨",
+   "eq": 0
+  },
+  {
+   "path": "board_tally.正极材料.跌",
+   "eq": 6
+  },
+  {
+   "path": "board_tally.基础金属.涨",
+   "eq": 2
+  },
+  {
+   "path": "board_tally.基础金属.跌",
+   "eq": 3
+  },
+  {
+   "path": "board_tally.基础金属.平",
+   "eq": 1
+  },
+  {
+   "path": "board_tally.基础金属.涨跌幅中位数_pct",
+   "lt": 0
+  },
+  {
+   "path": "board_tally.负极材料.涨",
+   "eq": 0
+  },
+  {
+   "path": "board_tally.负极材料.跌",
+   "eq": 0
+  },
+  {
+   "path": "board_tally.四大辅材.涨",
+   "eq": 1
+  },
+  {
+   "path": "board_tally.四大辅材.跌",
+   "eq": 0
+  },
+  {
+   "path": "board_tally.四大辅材.平",
+   "eq": 11
+  },
+  {
+   "path": "board_tally.电芯成品.跌",
+   "eq_path": "board_tally.电芯成品.品种数"
+  },
+  {
+   "path": "cu@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "al@方向",
+   "eq": "涨"
+  },
+  {
+   "path": "sn@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "ni@方向",
+   "eq": "跌"
+  },
+  {
+   "path": "zn@方向",
+   "eq": "平"
+  },
+  {
+   "path": "pb@方向",
+   "eq": "涨"
+  },
+  {
+   "path": "cuf@方向",
+   "eq": "涨"
+  },
+  {
+   "path": "cell@涨跌幅_pct",
+   "lt": 0
+  },
+  {
+   "path": "tcell@涨跌幅_pct",
+   "lt": 0
+  }
+ ],
+ "meta": {
+  "facts_fingerprint": "13100683cad51227",
+  "report_date": "2026-10-30"
+ }
+}
