@@ -51,14 +51,15 @@ h1 { font-size: 17pt; margin: 0 0 2mm; color:#14505e; letter-spacing:.5px;}
 .movers { font-size: 8.8pt; color:#7a3b12; margin-bottom: 3.5mm; }
 table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
 tr { break-inside: avoid; }
+tr.sec { break-after: avoid; }
 .notice { color:#713c12; background:#fff4e7; border-left:2pt solid #c67b2e;
           padding:1.1mm 2.2mm; margin:0 0 2mm; font-size:9pt; font-weight:700; }
 .trend { width:28mm; text-align:right; }
-.spark { display:inline-flex; align-items:center; justify-content:flex-end; gap:1.2mm; }
-.spark svg { width:19mm; height:3.7mm; vertical-align:middle; color:#187485; }
+.spark { display:inline-flex; align-items:center; justify-content:flex-end; }
+.spark svg { width:23mm; height:3.7mm; vertical-align:middle; color:#187485; }
 .spark polyline { fill:none; stroke:currentColor; stroke-width:1.15; stroke-linejoin:round; }
 .spark circle { fill:currentColor; }
-.spark small, .nochart { font-size:6.8pt; color:#556368; min-width:6.5mm; }
+.nochart { font-size:6.8pt; color:#556368; }
 
 th { text-align: left; color:#14505e; border-bottom: 1pt solid #14505e; padding: 1mm 1.5mm; }
 td { border-bottom: .4pt solid #e3e7e8; padding: .78mm 1.5mm; white-space: nowrap; }
@@ -113,7 +114,7 @@ def build_html(f, *, preview=False, window=None, fallback=False, run_day=None, w
     notice = (f'<p class="notice">上一交易日版｜生成日 {run_day}｜全部日频报价取自 {data_date}，不是今日行情</p>'
               if fallback else "")
     window_note = (f"趋势窗口：{window[0]:%m-%d} 至 {window[1]:%m-%d}（30 个自然日）。"
-                   "日频 X/Y 为实际点数/档案内已知交易日；缺日断线。周频按实际报价日打点，不补齐。"
+                   "日频缺价断线，周频仅标实际报价，不补齐。"
                    if window else "无历史价格存档。")
     coverage = coverage_line(quote_coverage(f["items"], data_date)[0])
     movers = sorted((it for it in f["items"]
@@ -171,7 +172,7 @@ def build_html(f, *, preview=False, window=None, fallback=False, run_day=None, w
                     '<p class="weekly-desc">最新价和对比只用已核实的同品种、同单位报价；旧库数据仅作趋势参考。</p>'
                     '<table class="weekly"><thead><tr><th>品类</th><th>报价日</th>'
                     '<th class="n" style="text-align:right">最新报价</th>'
-                    '<th style="text-align:right">较上次</th><th class="trend">30 天实报点</th></tr></thead>'
+                    '<th style="text-align:right">较上次</th><th class="trend">30 天价格趋势</th></tr></thead>'
                     f'<tbody>{"".join(weekly_rows)}</tbody></table></section>') if weekly_rows else ""
     label = "（历史预览，请勿发送）" if preview else ("（上一交易日版）" if fallback else "")
     html = f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">

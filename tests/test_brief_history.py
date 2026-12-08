@@ -84,7 +84,18 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(w[3]), 5)
         svg = chart(it, w, self.day)
         self.assertEqual(svg.count("<polyline"), 2)
-        self.assertIn("4/5", svg)
+        self.assertEqual(svg.count("<circle"), 4)
+        self.assertNotIn("<small>", svg)
+
+    def test_weekly_chart_shows_observations_without_counts(self):
+        row = next(x for x in self.f["items"] if x["品种"] in history.WEEKLY)
+        self.put()
+        w = self.a.window(self.day)
+        svg = chart(row, w, self.day)
+        self.assertEqual(svg.count("<circle"), 1)
+        self.assertNotIn("<polyline", svg)
+        self.assertNotIn("<small>", svg)
+        self.assertIn("暂无报价", chart({**row, "均价": None}, (*w[:2], {}, w[3]), self.day))
 
     def test_masked_smm_chart_is_not_imported(self):
         payload = {"code": 0, "data": [{"product_id": "201102250059", "renew_date": self.day, "average": 86491.35}]}

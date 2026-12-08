@@ -17,7 +17,7 @@ def chart(it, window, day):
         # Show the as-issued quote at the right edge, not a later restatement.
         obs[stamp] = value
     if not obs:
-        return '<span class="nochart">0 点</span>'
+        return '<span class="nochart">暂无报价</span>'
     dates = sorted(obs) if weekly else sorted(set(sessions) | set(obs))
     hits = sorted(obs)
     lo, hi = min(obs.values()), max(obs.values())
@@ -41,9 +41,8 @@ def chart(it, window, day):
     dots = "".join(f'<circle cx="{x}" cy="{y}" r="{1.35 if weekly else 1.1}"/>'
                    for x, y in (xy(s).split(",") for s in hits))
     title = escape(f"{hits[0]} 至 {hits[-1]}；{len(obs)} 个实点；{lo:g}–{hi:g} {it.get('单位','')}")
-    count = f"{len(obs)}点" if weekly else f"{len(obs)}/{len(dates)}"
     return (f'<span class="spark"><svg viewBox="0 0 {width} {height}" role="img">'
-            f'<title>{title}</title>{paths}{dots}</svg><small>{count}</small></span>')
+            f'<title>{title}</title>{paths}{dots}</svg></span>')
 
 
 def weekly_delta(it, baseline):

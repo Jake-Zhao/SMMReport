@@ -81,9 +81,9 @@ python brief_pdf.py --no-collect   # 需已安装 Playwright Chromium；只读�
   ```
   UTF-8 表头为 `name,product_id,spec,date,unit,price,receipt`；基础金属 ID 和规格留空，其他品种严格匹配 `runtime/work/scripts/product_catalog.py`。实际报价日期为 YYYY-MM-DD。重复品种/单位/报价日不增计。也可用 `--verified-facts FILE --receipt SOURCE` 引入已核实的完整事实包。
 
-### v1.2.2 周更版式、报价来源与独立验收
+### 周更版式、报价来源与独立验收
 
-日频主表只放 48 个日频品种；7 个周更品种单列，显示**实际报价日、最新价、较上次实报变化、30 天报价点**。较上次按同品种同单位计算，旁边标明对比日；旧库参考点只保留在趋势图，不用于最新价或对比；没有上一条已核实报价则显示「—」，不写成日涨跌或补出日价格。
+日频主表只放 48 个日频品种；7 个周更品种单列，显示**实际报价日、最新价、较上次实报变化、30 天趋势**。两表均不逐行显示覆盖数或点数，数据核验不变。较上次按同品种同单位计算，旁边标明对比日；旧库参考点只保留在趋势图，不用于最新价或对比；没有上一条已核实报价则显示「—」，不写成日涨跌或补出日价格。
 
 新的工作目录用 `python -m pip install -r runtime/work/requirements.txt` 准备依赖，再运行 `python -m playwright install chromium`。若已有可执行的 Chromium，可设 `SMM_CHROMIUM_EXECUTABLE`；系统应有 Noto Sans CJK SC 或同等中文字体，用 Poppler `pdfinfo`、`pdftotext` 核查成品。
 
