@@ -81,7 +81,7 @@ def init_db():
             "AND name='newenergy_prices'")
         existing = cur.fetchone()
         if existing and 'price, low_price' in (existing[0] or ''):
-            conn.execute("DROP TABLE newenergy_prices")
+            raise RuntimeError("旧历史库结构不兼容；请先用 brief_history.py --legacy-db 迁移，原库不会删除")
         conn.execute(CREATE_NE_TABLE_SQL)
         for sql in CREATE_NE_INDEXES:
             conn.execute(sql)

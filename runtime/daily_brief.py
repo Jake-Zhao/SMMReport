@@ -34,13 +34,14 @@ WATCHLIST = [
 ]
 
 
-def collect():
-    r = subprocess.run([sys.executable, "scripts/run_daily.py", "--facts-only"],
-                       cwd=WORK, capture_output=True, text=True, timeout=900)
+def collect(out_dir=None):
+    cmd = [sys.executable, "scripts/run_daily.py", "--facts-only", "--no-exact"]
+    if out_dir is not None:
+        cmd.extend(["--out-dir", str(Path(out_dir).resolve())])
+    r = subprocess.run(cmd, cwd=WORK, capture_output=True, text=True, timeout=360)
     if r.returncode != 0:
-        print(f"⚠️ 今日采集失败（run_daily 退出码 {r.returncode}），无日报。"
-              f"末尾输出：{r.stdout.strip()[-200:]} {r.stderr.strip()[-200:]}", file=sys.stderr)
-        sys.exit(2)
+        raise ValueError(f"当日采集未通过（退出码 {r.returncode}）："
+                         f"{r.stdout.strip()[-200:]} {r.stderr.strip()[-200:]}")
 
 
 def fmt_pct(v):
@@ -53,7 +54,7 @@ def fmt_price(v, unit):
     if v is None:
         return "—"
     if unit == "元/Wh":
-        return f"{v:.3f}".rstrip("0").rstrip(".") + " 元/Wh"
+        return f"{v:.4f}".rstrip("0").rstrip(".") + " 元/Wh"
     if unit == "元/平米":
         return f"{v:.2f} 元/平米"
     return f"{v:,.0f} {unit}"

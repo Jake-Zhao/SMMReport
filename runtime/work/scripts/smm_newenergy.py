@@ -14,7 +14,7 @@ SMM 新能源（锂电材料）价格抓取模块
 每个品种输出字段：
     分类 / 品种ID / 品种名 / 规格 / 单位 / 最低价 / 最高价 / 均价 / 涨跌 / 涨跌幅 / 更新日期
 
-另提供 `mix_price`（近 30 个交易日均价序列，最新在末尾）用于历史回填。
+短日报不使用未标明真实日期或受访客权限遮罩的序列回填。
 """
 import urllib.request
 import urllib.error
@@ -333,7 +333,7 @@ def parse_category_history(product_id, retries=2):
 
     返回 list[dict]:
         日期, 品种ID, 均价, 最低价, 最高价, 涨跌, 涨跌幅
-    失败返回空列表（调用方应使用 mix_price 兜底方案）。
+    失败或访客遮罩返回空列表；正式历史不可使用未标明日期的 mix_price。
     """
     url = CATEGORY_URL_TPL.format(product_id=product_id)
     for attempt in range(1, max(1, retries) + 1):
@@ -343,6 +343,9 @@ def parse_category_history(product_id, retries=2):
                 # 指数退避：403 限流通常持续几十秒
                 time.sleep(3 * attempt)
             continue
+        # Guest HTML can contain altered chart data behind a login overlay.
+        if re.search(r'class=["\'][^"\']*\bchart-guest-mask\b', html):
+            return []
         match = re.search(
             r'<script id="spot-chart-data" type="application/json">(.*?)</script>',
             html, re.S)
@@ -361,9 +364,11 @@ def parse_category_history(product_id, retries=2):
             date = (item.get('renew_date') or '').strip()
             if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
                 continue
+            if str(item.get('product_id')) != str(product_id):
+                continue
             history.append({
                 '日期': date,
-                '品种ID': str(item.get('product_id') or product_id),
+                '品种ID': str(product_id),
                 '均价': _fmt(item.get('average')),
                 '最低价': _fmt(item.get('low')),
                 '最高价': _fmt(item.get('highs')),

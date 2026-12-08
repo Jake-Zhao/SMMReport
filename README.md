@@ -67,3 +67,16 @@ python brief_pdf.py --no-collect   # 需已安装 Playwright Chromium；只读�
 
 独立只读 CLI 和本地 MCP，不改变现行日报定时任务、不写采购单据。
 [试运行方法、RAG 与采购上下游对接设计](docs/procurement-market-agent.md)。
+
+### 未齐先出：上一交易日版与价格趋势
+
+- `python runtime/brief_pdf.py`：当天 48 项日频与 7 项有效周频均通过校验时用当天；否则用上一交易日的完整快照。两类文件命名不同，不把上日行情写成今日操作。
+- 已提前确认当日未齐时，可用 `python runtime/brief_pdf.py --previous-only --data-dir <持久化数据目录>`，不联网。节假日等特殊日历请传已核实的 `--previous-trading-date YYYY-MM-DD`；不会用更老的记录冒充。
+- 正式 17:50 任务继续用 `--current-only`，只允许发送当日齐全版。仓库改动不会自动更换现行任务的部署。
+- PDF 增加截至数据日的 30 个自然日期间趋势。日频画实点，档案内已知交易日缺价断线；周频仅显示实报点，不把缺失填成 0，也不按交易日重复周报价。
+- `brief_archive.sqlite3` 保存在 `--data-dir`（缺省 `runtime/work/data`），保存日期、品种、单位、来源与凭证。持久化目录应放在部署目录之外定期备份，数据与原始导出**不要上传到公开仓库**。已有 `metal_prices.db` 时，自动迁移可追溯的记录，不删除原库。
+- SMM 对外页面有历史报价，但访客受登录/权限遮罩的内容、没有明确日期的图表序列不入库。优先使用已归档日报与 SMM 授权下载的数据。授权 CSV 可按批增量导入：
+  ```sh
+  python runtime/brief_history.py --archive /path/brief_archive.sqlite3 --authorized-csv /path/history.csv
+  ```
+  UTF-8 表头为 `name,product_id,spec,date,unit,price,receipt`；基础金属 ID 和规格留空，其他品种严格匹配 `runtime/work/scripts/product_catalog.py`。实际报价日期为 YYYY-MM-DD。重复品种/单位/报价日不增计。也可用 `--verified-facts FILE --receipt SOURCE` 引入已核实的完整事实包。

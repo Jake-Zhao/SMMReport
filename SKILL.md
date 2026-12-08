@@ -2,7 +2,7 @@
 name: lithium-daily-brief
 description: "锂价日报：每个工作日采集 SMM 全品类现货价（55 个品种、8 大板块）与广期所期货结算价，生成定版 2 页 A4 PDF 日报（定调 + 今日操作 + 异动 + 全品类价格表），聊天与 Gmail 邮箱双发给采购团队。含确定性定调/操作规则、基差口径、邮件发送与核查流程、定时任务定义。用于锂价日报的日常生成、发送、补发、改版与故障排查。"
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   requires:
     - "python>=3.9"
     - "openpyxl"
@@ -37,9 +37,17 @@ lithium-daily-brief/
 其中 `work/`、`brief_pdf.py`、`daily_brief.py`、`briefs/` 与此一一对应），
 脚本用相对路径找 `work/data/facts.json`，不要拆散。
 
-## 每日流程（定版，勿改）
+## 早出报告与保存历史
 
-1. **生成**：`cd <runtime> && /home/hatch/workspace/puraio-it-workshop/.venv/bin/python brief_pdf.py`，约 5 分钟。
+- 当日现货未齐时，按上一个交易日的完整数据重新生成 PDF。页首及输出明确写「上一交易日版」和实际数据日；不能把两天的日频混起来，也不把昨天的操作当成今天指令。
+- 提前确认价格未齐，可在持久化目录上运行 `python brief_pdf.py --previous-only --data-dir <目录>`。特殊节假日传 `--previous-trading-date YYYY-MM-DD`（事先核实）；上一交易日不全就报缺，不再向前冒用。
+- PDF 趋势为截止报价日的 30 个自然日。日频按实际日期画线，已知交易日缺点断开；周频按真实报价日画点。不要拆开包后把访客遮罩或没有日期的序列拿来补空。
+- `brief_archive.sqlite3` 在可写持久化目录，不入 GitHub；`brief_history.py --authorized-csv` 支持授权导出分批补数，亦可迁移既有报价库。
+- 以下是 17:50 正式分发流程，使用 `--current-only`；提前生成的上一交易日版不走原群发。
+
+## 每日正式分发流程
+
+1. **生成**：`cd <runtime> && /home/hatch/workspace/puraio-it-workshop/.venv/bin/python brief_pdf.py --current-only`，约 5 分钟。
    必须用这个 venv 的 python：系统 `python3` 找不到 playwright
    （`PYTHONNOUSERSITE=1` 时连 `~/.local` 的用户包也被忽略），
    2026-11-24 至 11-26 连着三天首次运行都因此失败，改用 venv 后才跑成；
