@@ -9,40 +9,43 @@ from work.scripts.product_catalog import WEEKLY
 def chart(it, window, day):
     if not window:
         return '<span class="nochart">无存档</span>'
-    start, end, observations, sessions = window
+    start, end, observations, _sessions = window
+    end = min(end, date.fromisoformat(day))
     weekly = it["品种"] in WEEKLY
-    obs = dict(observations.get((it["品种"], it.get("单位")), {}))
+    key = (it["品种"], it.get("单位"))
+    obs = dict(observations.get(key, {}))
     stamp, value = it.get("报价日"), it.get("均价")
-    if stamp and start.isoformat() <= stamp <= day and positive(value):
-        # Show the as-issued quote at the right edge, not a later restatement.
+    if isinstance(stamp, str) and positive(value):
+        # Show the as-issued quote, not a later restatement.
         obs[stamp] = value
-    if not obs:
+    quotes = []
+    for stamp, price in obs.items():
+        try:
+            d = date.fromisoformat(stamp)
+        except (TypeError, ValueError):
+            continue
+        if d.isoformat() == stamp and start <= d <= end and d.weekday() < 5 and positive(price):
+            quotes.append((stamp, price))
+    quotes.sort()
+    if not quotes:
         return '<span class="nochart">暂无报价</span>'
-    dates = sorted(obs) if weekly else sorted(set(sessions) | set(obs))
-    hits = sorted(obs)
-    lo, hi = min(obs.values()), max(obs.values())
+    lo = min(price for _, price in quotes)
+    hi = max(price for _, price in quotes)
     width, height = 73, 15
-    def xy(stamp):
-        x = 2 + (date.fromisoformat(stamp) - start).days / 29 * (width - 4)
-        y = height / 2 if lo == hi else height - 2 - (obs[stamp] - lo) / (hi - lo) * (height - 4)
-        return f"{x:.1f},{y:.1f}"
-    runs, run = [], []
-    for stamp in dates:
-        if stamp in obs:
-            run.append(xy(stamp))
-        elif run:
-            runs.append(run)
-            run = []
-    if run:
-        runs.append(run)
-    # Weekly observations are points rather than a continuous daily series.
-    paths = "" if weekly else "".join(
-        f'<polyline points="{" ".join(r)}"/>' for r in runs if len(r) > 1)
+    # Space actual observations evenly. A line connects quotes; it is not
+    # an estimate or a plotted observation for omitted days.
+    coords = []
+    for idx, (_, price) in enumerate(quotes):
+        x = width / 2 if len(quotes) == 1 else 2 + idx / (len(quotes) - 1) * (width - 4)
+        y = height / 2 if lo == hi else height - 2 - (price - lo) / (hi - lo) * (height - 4)
+        coords.append((f"{x:.1f}", f"{y:.1f}"))
+    points = " ".join(f"{x},{y}" for x, y in coords)
+    path = f'<polyline points="{points}"/>' if len(coords) > 1 else ""
     dots = "".join(f'<circle cx="{x}" cy="{y}" r="{1.35 if weekly else 1.1}"/>'
-                   for x, y in (xy(s).split(",") for s in hits))
-    title = escape(f"{hits[0]} 至 {hits[-1]}；{len(obs)} 个实点；{lo:g}–{hi:g} {it.get('单位','')}")
+                   for x, y in coords)
+    title = escape(f"{quotes[0][0]} 至 {quotes[-1][0]}；{lo:g}–{hi:g} {it.get('单位','')}")
     return (f'<span class="spark"><svg viewBox="0 0 {width} {height}" role="img">'
-            f'<title>{title}</title>{paths}{dots}</svg></span>')
+            f'<title>{title}</title>{path}{dots}</svg></span>')
 
 
 def weekly_delta(it, baseline):

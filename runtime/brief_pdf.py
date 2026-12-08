@@ -114,7 +114,7 @@ def build_html(f, *, preview=False, window=None, fallback=False, run_day=None, w
     notice = (f'<p class="notice">上一交易日版｜生成日 {run_day}｜全部日频报价取自 {data_date}，不是今日行情</p>'
               if fallback else "")
     window_note = (f"趋势窗口：{window[0]:%m-%d} 至 {window[1]:%m-%d}（30 个自然日）。"
-                   "日频缺价断线，周频仅标实际报价，不补齐。"
+                   "日频和周频均按有报价的日期依次连线，不为无报价日留位或补值。"
                    if window else "无历史价格存档。")
     coverage = coverage_line(quote_coverage(f["items"], data_date)[0])
     movers = sorted((it for it in f["items"]

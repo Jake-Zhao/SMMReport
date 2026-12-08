@@ -66,36 +66,54 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(self.a.import_csv(p), 0)
         self.assertEqual(self.a.window(self.day)[2][(SPOT, "元/吨")][self.day], 85000)
 
-    def test_30_day_cutoff_and_missing_day_splits_graph(self):
+    def test_chart_cutoff_filters_weekends_and_connects_only_actual_quotes(self):
         base = date.fromisoformat(self.day)
         it = next(x for x in self.f["items"] if x["品种"] == SPOT)
-        for offset in (1, 2, 4, 5, 30, 31, -1):
+        for offset in (1, 2, 3, 4, 5, 30, 31, -1):
             day = (base - timedelta(days=offset)).isoformat()
             fake = copy.deepcopy(self.f)
             fake["meta"]["report_date"] = day
             for row in fake["items"]:
                 row["报价日"] = day
-            if offset == 2:
+            if offset == 4:
                 next(x for x in fake["items"] if x["品种"] == SPOT)["单位"] = "美元/吨"
             self.put(fake)
         self.put()
         w = self.a.window(self.day)
         self.assertEqual((w[1]-w[0]).days, 29)
-        self.assertEqual(len(w[3]), 5)
+        self.assertIn("2026-12-06", w[3])  # Historical weekend row is not drawn.
         svg = chart(it, w, self.day)
-        self.assertEqual(svg.count("<polyline"), 2)
-        self.assertEqual(svg.count("<circle"), 4)
+        self.assertIn('points="2.0,7.5 36.5,7.5 71.0,7.5"', svg)
+        self.assertEqual(svg.count("<polyline"), 1)
+        self.assertEqual(svg.count("<circle"), 3)
         self.assertNotIn("<small>", svg)
 
-    def test_weekly_chart_shows_observations_without_counts(self):
+    def test_weekly_chart_connects_four_published_quotes_without_counts(self):
         row = next(x for x in self.f["items"] if x["品种"] in history.WEEKLY)
         self.put()
-        w = self.a.window(self.day)
-        svg = chart(row, w, self.day)
-        self.assertEqual(svg.count("<circle"), 1)
-        self.assertNotIn("<polyline", svg)
+        start, end, _, sessions = self.a.window(self.day)
+        row.update({"报价日": "2026-12-04", "均价": 105})
+        key = (row["品种"], row["单位"])
+        observations = {key: {"2026-11-13": 95, "2026-11-20": 100, "2026-11-27": 102,
+                              "2026-12-04": 101, "2026-12-05": 999}}
+        svg = chart(row, (start, end, observations, sessions), self.day)
+        self.assertEqual(svg.count("<polyline"), 1)
+        self.assertEqual(svg.count("<circle"), 4)
+        self.assertIn("95–105", svg)
         self.assertNotIn("<small>", svg)
-        self.assertIn("暂无报价", chart({**row, "均价": None}, (*w[:2], {}, w[3]), self.day))
+        single = chart(row, (start, end, {}, sessions), self.day)
+        self.assertEqual(single.count("<circle"), 1)
+        self.assertNotIn("<polyline", single)
+        self.assertIn("暂无报价", chart({**row, "均价": None}, (start, end, {}, sessions), self.day))
+
+    def test_chart_ignores_invalid_current_quote_date(self):
+        it = next(x for x in self.f["items"] if x["品种"] == SPOT)
+        self.put()
+        w = self.a.window(self.day)
+        archived = chart(it, w, self.day)
+        for stamp in ("unknown", "20261207", ["2026-12-07"]):
+            self.assertEqual(chart({**it, "报价日": stamp, "均价": 999}, w, self.day),
+                             archived)
 
     def test_masked_smm_chart_is_not_imported(self):
         payload = {"code": 0, "data": [{"product_id": "201102250059", "renew_date": self.day, "average": 86491.35}]}
