@@ -165,7 +165,7 @@ class Archive:
         return start, end, obs, sorted(sessions)
 
     def weekly_quotes(self, items, day):
-        """Use actual published dates through the report day, including earlier baselines."""
+        """Use publication-grade points only; legacy records are trend reference."""
         ceiling = iso(day)
         updated, bases = [], {}
         with closing(self.connect()) as c:
@@ -176,8 +176,9 @@ class Archive:
                     continue
                 row = original.copy()
                 rows = c.execute("""SELECT quote_day,price,rank FROM observation
-                    WHERE name=? AND unit=? AND quote_day<=? ORDER BY quote_day DESC LIMIT 2""",
-                    (name, row.get("单位"), day)).fetchall()
+                    WHERE name=? AND unit=? AND quote_day<=? AND rank>=?
+                    ORDER BY quote_day DESC LIMIT 2""",
+                    (name, row.get("单位"), day, PRIORITY["report"])).fetchall()
                 stamp = row.get("报价日") or ""
                 if rows and (rows[0][0] > stamp or
                              (rows[0][0] == stamp and rows[0][2] == PRIORITY["smm-export"])):

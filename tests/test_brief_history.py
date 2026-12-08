@@ -139,6 +139,30 @@ class WeeklyAndQuarantineTests(unittest.TestCase):
         self.assertIn("对比 12-04", weekly)
         self.assertNotIn("999", weekly)
 
+    def test_weekly_price_and_baseline_exclude_legacy_trend_points(self):
+        name = sorted(history.WEEKLY)[0]
+        row = next(x for x in self.f["items"] if x["品种"] == name)
+        row.update({"报价日": "2026-12-04", "均价": 100.0})
+        self.put()
+        with contextlib.closing(self.a.connect()) as c, c:
+            for quote_day, price, source in (("2026-11-27", 80.0, "report"),
+                                            ("2026-12-03", 90.0, "legacy"),
+                                            ("2026-12-07", 120.0, "legacy")):
+                self.a._write(c, {**row, "报价日": quote_day, "均价": price}, source, "fixture", self.run_day)
+        updated, basis = self.a.weekly_quotes(self.f["items"], self.run_day.isoformat())
+        current = next(x for x in updated if x["品种"] == name)
+        self.assertEqual((current["报价日"], current["均价"], basis[name]),
+                         ("2026-12-04", 100.0, ("2026-11-27", 80.0)))
+        chart = self.a.window(self.run_day.isoformat())[2][(name, row["单位"])]
+        self.assertEqual({day: chart[day] for day in ("2026-12-03", "2026-12-07")},
+                         {"2026-12-03": 90.0, "2026-12-07": 120.0})
+        with contextlib.closing(self.a.connect()) as c, c:
+            self.a._write(c, {**row, "报价日": "2026-12-07", "均价": 120.0}, "smm-export", "fixture", self.run_day)
+        updated, basis = self.a.weekly_quotes(self.f["items"], self.run_day.isoformat())
+        current = next(x for x in updated if x["品种"] == name)
+        self.assertEqual((current["报价日"], current["均价"], basis[name]),
+                         ("2026-12-07", 120.0, ("2026-12-04", 100.0)))
+
     def test_authorized_weekly_correction_keeps_same_quote_date(self):
         name = next(iter(history.WEEKLY))
         row = next(x for x in self.f["items"] if x["品种"] == name)

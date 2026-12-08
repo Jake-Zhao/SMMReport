@@ -168,7 +168,7 @@ def build_html(f, *, preview=False, window=None, fallback=False, run_day=None, w
                 f'<td class="n {cls(delta)}">{fmt_pct(delta) if valid else "—"}{baseline_label if valid else ""}</td>'
                 f'<td class="trend">{chart(it, window, data_date)}</td></tr>')
     weekly_table = (f'<section class="weekly-block"><h2 class="weekly-title">周更报价 · {len(weeklies)} 项</h2>'
-                    '<p class="weekly-desc">按实际报价日列示；较上次仅比较同品种、同单位的上一条存档实价。</p>'
+                    '<p class="weekly-desc">最新价和对比只用已核实的同品种、同单位报价；旧库数据仅作趋势参考。</p>'
                     '<table class="weekly"><thead><tr><th>品类</th><th>报价日</th>'
                     '<th class="n" style="text-align:right">最新报价</th>'
                     '<th style="text-align:right">较上次</th><th class="trend">30 天实报点</th></tr></thead>'
