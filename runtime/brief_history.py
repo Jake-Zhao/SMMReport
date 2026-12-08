@@ -118,7 +118,8 @@ class Archive:
         end = day.isoformat()
         with closing(self.connect()) as c:
             rows = c.execute("""SELECT name,unit,quote_day,price,pct FROM observation
-                WHERE quote_day BETWEEN ? AND ? ORDER BY quote_day DESC""", (start, end)).fetchall()
+                WHERE quote_day BETWEEN ? AND ? AND rank>=? ORDER BY quote_day DESC""",
+                (start, end, PRIORITY["report"])).fetchall()
         items = []
         for name, (group, code) in QUOTES.items():
             candidates = [r for r in rows if r[0] == name and (r[2] == end or name in WEEKLY)]
@@ -163,6 +164,31 @@ class Archive:
                 sessions.add(quoted)
         return start, end, obs, sorted(sessions)
 
+    def weekly_quotes(self, items, day):
+        """Use actual published dates through the report day, including earlier baselines."""
+        ceiling = iso(day)
+        updated, bases = [], {}
+        with closing(self.connect()) as c:
+            for original in items:
+                name = original.get("品种")
+                if name not in WEEKLY:
+                    updated.append(original)
+                    continue
+                row = original.copy()
+                rows = c.execute("""SELECT quote_day,price,rank FROM observation
+                    WHERE name=? AND unit=? AND quote_day<=? ORDER BY quote_day DESC LIMIT 2""",
+                    (name, row.get("单位"), day)).fetchall()
+                stamp = row.get("报价日") or ""
+                if rows and (rows[0][0] > stamp or
+                             (rows[0][0] == stamp and rows[0][2] == PRIORITY["smm-export"])):
+                    stamp, px, _ = rows[0]
+                    row.update({"报价日": stamp, "均价": px})
+                prior = next(((d, p) for d, p, _ in rows if d < stamp), None)
+                if prior and stamp and (ceiling-iso(stamp)).days <= 7:
+                    bases[name] = prior
+                updated.append(row)
+        return updated, bases
+
     def import_csv(self, path):
         """Import one authorized export, normalized by the operator, all or nothing."""
         count = 0
@@ -186,8 +212,10 @@ class Archive:
                 count += self._write(c, row, "smm-export", r["receipt"].strip(), beijing_today())
         return count
 
-    def import_legacy(self, path):
-        """Migrate dated, source-tagged records only; never guess from undated seeds."""
+    def import_legacy(self, path, receipt):
+        """Migrate an operator-reviewed historical DB, never a current staging DB."""
+        if not receipt or not receipt.strip():
+            raise ValueError("旧库迁移需要核实记录来源的凭证")
         if not Path(path).exists():
             return 0
         lookup = {(QUOTES[n][1], SPECS[n]): n for n in QUOTES if QUOTES[n][1]}
@@ -218,7 +246,7 @@ class Archive:
                     group, code = QUOTES[name]
                     row = {"品种": name, "品种ID": code, "板块": group, "单位": unit,
                            "报价日": day, "均价": next(iter(vals))}
-                    count += self._write(c, row, "legacy", "既有 SMM 报价记账", beijing_today())
+                    count += self._write(c, row, "legacy", receipt.strip(), beijing_today())
         return count
 
 
@@ -229,7 +257,7 @@ def main():
     g.add_argument("--legacy-db", type=Path)
     g.add_argument("--authorized-csv", type=Path)
     g.add_argument("--verified-facts", type=Path, help="可追溯的历史事实包，不自动信任样例")
-    p.add_argument("--receipt", help="已核实事实包的来源凭证")
+    p.add_argument("--receipt", help="已核实事实包或旧库的来源凭证")
     args = p.parse_args()
     a = Archive(args.archive)
     if args.verified_facts:
@@ -239,8 +267,12 @@ def main():
         complete(f)
         a.add_facts(f, source="report", receipt=args.receipt, ceiling=beijing_today())
         print(f"已归档 {report_date(f)} 完整日报（{len(f['items'])} 项）")
+    elif args.legacy_db:
+        if not args.receipt:
+            p.error("--legacy-db 要求 --receipt")
+        print(a.import_legacy(args.legacy_db, args.receipt))
     else:
-        print(a.import_legacy(args.legacy_db) if args.legacy_db else a.import_csv(args.authorized_csv))
+        print(a.import_csv(args.authorized_csv))
 
 
 if __name__ == "__main__":

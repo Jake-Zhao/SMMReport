@@ -8,7 +8,7 @@
 
 ```bash
 cd runtime
-/home/hatch/workspace/puraio-it-workshop/.venv/bin/python brief_pdf.py
+/home/hatch/workspace/puraio-it-workshop/.venv/bin/python brief_pdf.py --current-only
 # stdout 三行：定调行 / 今日操作行 / PDF 绝对路径
 ```
 
@@ -74,9 +74,28 @@ python brief_pdf.py --no-collect   # 需已安装 Playwright Chromium；只读�
 - 已提前确认当日未齐时，可用 `python runtime/brief_pdf.py --previous-only --data-dir <持久化数据目录>`，不联网。节假日等特殊日历请传已核实的 `--previous-trading-date YYYY-MM-DD`；不会用更老的记录冒充。
 - 正式 17:50 任务继续用 `--current-only`，只允许发送当日齐全版。仓库改动不会自动更换现行任务的部署。
 - PDF 增加截至数据日的 30 个自然日期间趋势。日频画实点，档案内已知交易日缺价断线；周频仅显示实报点，不把缺失填成 0，也不按交易日重复周报价。
-- `brief_archive.sqlite3` 保存在 `--data-dir`（缺省 `runtime/work/data`），保存日期、品种、单位、来源与凭证。持久化目录应放在部署目录之外定期备份，数据与原始导出**不要上传到公开仓库**。已有 `metal_prices.db` 时，自动迁移可追溯的记录，不删除原库。
+- `brief_archive.sqlite3` 保存在 `--data-dir`（缺省 `runtime/work/data`），保存日期、品种、单位、来源与凭证。持久化目录应放在部署目录之外定期备份，数据与原始导出**不要上传到公开仓库**。旧库只经人工核对和显式 `--legacy-db 原库 --receipt 凭证` 导入作为历史趋势参考，不自动当作完整日报。采集失败的中间文件不会进入历史库。
 - SMM 对外页面有历史报价，但访客受登录/权限遮罩的内容、没有明确日期的图表序列不入库。优先使用已归档日报与 SMM 授权下载的数据。授权 CSV 可按批增量导入：
   ```sh
   python runtime/brief_history.py --archive /path/brief_archive.sqlite3 --authorized-csv /path/history.csv
   ```
   UTF-8 表头为 `name,product_id,spec,date,unit,price,receipt`；基础金属 ID 和规格留空，其他品种严格匹配 `runtime/work/scripts/product_catalog.py`。实际报价日期为 YYYY-MM-DD。重复品种/单位/报价日不增计。也可用 `--verified-facts FILE --receipt SOURCE` 引入已核实的完整事实包。
+
+### v1.2.1 周更版式与独立验收
+
+日频主表只放 48 个日频品种；7 个周更品种单列，显示**实际报价日、最新价、较上次实报变化、30 天报价点**。较上次按同品种同单位计算，旁边标明对比日；没有上一条实际存档则显示「—」，不写成日涨跌或补出日价格。
+
+新的工作目录用 `python -m pip install -r runtime/work/requirements.txt` 准备依赖，再运行 `python -m playwright install chromium`。若已有可执行的 Chromium，可设 `SMM_CHROMIUM_EXECUTABLE`；系统应有 Noto Sans CJK SC 或同等中文字体，用 Poppler `pdfinfo`、`pdftotext` 核查成品。
+
+```bash
+python -m unittest discover -s tests -q
+python runtime/brief_pdf.py --previous-only --data-dir /path/to/quotes --output-dir /path/to/pdfs
+```
+
+离线验收（只用合成数据，不连接 SMM、Gmail 或定时任务）：
+
+```bash
+python tests/offline_pdf_demo.py --output-dir /tmp/smmreport-demo
+```
+
+demo 在目标目录中写入**不可当作实际行情**的历史预览 PDF（可加 `--stress-movers` 验证 48 项全部异动时仍为两页），不写正式档案。验收时检查 A4 两页、日频 48 与周频 7 行、真实报价日维度、周更对比日期和历史预览标识；挂起或失败不能算通过。

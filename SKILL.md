@@ -2,11 +2,12 @@
 name: lithium-daily-brief
 description: "锂价日报：每个工作日采集 SMM 全品类现货价（55 个品种、8 大板块）与广期所期货结算价，生成定版 2 页 A4 PDF 日报（定调 + 今日操作 + 异动 + 全品类价格表），聊天与 Gmail 邮箱双发给采购团队。含确定性定调/操作规则、基差口径、邮件发送与核查流程、定时任务定义。用于锂价日报的日常生成、发送、补发、改版与故障排查。"
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   requires:
     - "python>=3.9"
     - "openpyxl"
     - "playwright（Chromium，PDF 渲染）"
+    - "pypdf（A4 页数校验）"
     - "Gmail 连接器（hatch_gws_cli）"
 ---
 
@@ -42,8 +43,14 @@ lithium-daily-brief/
 - 当日现货未齐时，按上一个交易日的完整数据重新生成 PDF。页首及输出明确写「上一交易日版」和实际数据日；不能把两天的日频混起来，也不把昨天的操作当成今天指令。
 - 提前确认价格未齐，可在持久化目录上运行 `python brief_pdf.py --previous-only --data-dir <目录>`。特殊节假日传 `--previous-trading-date YYYY-MM-DD`（事先核实）；上一交易日不全就报缺，不再向前冒用。
 - PDF 趋势为截止报价日的 30 个自然日。日频按实际日期画线，已知交易日缺点断开；周频按真实报价日画点。不要拆开包后把访客遮罩或没有日期的序列拿来补空。
-- `brief_archive.sqlite3` 在可写持久化目录，不入 GitHub；`brief_history.py --authorized-csv` 支持授权导出分批补数，亦可迁移既有报价库。
+- `brief_archive.sqlite3` 在可写持久化目录，不入 GitHub；`brief_history.py --authorized-csv` 支持授权导出分批补数，也可用 `--legacy-db 原库 --receipt 凭证` 导入已人工核验的旧库作为趋势参考。上一交易日正式回退必须有可信快照或可追溯有效来源的完整报价，不把旧库的标签或当次采集失败的中间产物当作验证。
 - 以下是 17:50 正式分发流程，使用 `--current-only`；提前生成的上一交易日版不走原群发。
+
+### 周更报价展示
+
+日频表仅列 48 个日频品种，7 个周更品种统一放入「周更报价」独立区。逐行展示实际报价日、最新价、较上次实报价变化和对比日期；30 天趋势只画实际公布价格点。无上一条同品种同单位的点则显示「—」，不写成持平。周频不参与日频异动。
+
+发布前先通过独立代码复审，再由无先前对话上下文的执行者按 README 从新目录离线验收。可使用 `python tests/offline_pdf_demo.py --output-dir /tmp/smmreport-demo`，明确标注合成数据且禁止分发，不接触正式邮件或报价库。
 
 ## 每日正式分发流程
 

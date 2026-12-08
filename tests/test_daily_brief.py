@@ -114,6 +114,8 @@ class ReportTests(unittest.TestCase):
             fixture_path.write_text(json.dumps(self.f))
             async def render(html, out):
                 self.assertIn("历史预览，请勿发送", html)
+                self.assertIn("历史行情参考", html)
+                self.assertNotIn("今日操作", html)
                 out.write_bytes(b"%PDF-test")
             stdout = io.StringIO()
             with patch("brief_pdf.FACTS", fixture_path), patch("brief_pdf.OUTDIR", path), \
@@ -123,6 +125,7 @@ class ReportTests(unittest.TestCase):
             lines = stdout.getvalue().splitlines()
             self.assertEqual(len(lines), 3)
             self.assertTrue(lines[0].startswith("历史预览"))
+            self.assertTrue(lines[1].startswith("历史参考："))
             self.assertTrue(Path(lines[2]).name.startswith("预览_"))
             self.assertEqual(Path(lines[2]).read_bytes(), b"%PDF-test")
 

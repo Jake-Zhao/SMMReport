@@ -112,6 +112,103 @@ class HistoryTests(unittest.TestCase):
                 self.assertEqual(brief_pdf.main(), 2)
             self.assertEqual([p.name for p in out.glob("*.pdf")], [f"上交易日版_锂价日报_{self.day}.pdf"])
 
+class WeeklyAndQuarantineTests(unittest.TestCase):
+    setUp = HistoryTests.setUp
+    put = HistoryTests.put
+    # Keep these fixtures entirely private to the test's temporary archive.
+    def test_prior_weekly_outside_window_and_newer_actual_replace(self):
+        name = next(iter(history.WEEKLY))
+        row = next(x for x in self.f["items"] if x["品种"] == name)
+        row.update({"报价日": "2026-12-04", "均价": 100.0})
+        self.put()
+        with contextlib.closing(self.a.connect()) as c, c:
+            self.a._write(c, {**row, "报价日": "2026-11-01", "均价": 80.0}, "smm-export", "fixture", self.run_day)
+        updated, basis = self.a.weekly_quotes(self.f["items"], self.day)
+        self.assertEqual(basis[name], ("2026-11-01", 80))
+        self.assertNotIn("2026-11-01", self.a.window(self.day)[2][(name, row["单位"])])
+        with contextlib.closing(self.a.connect()) as c, c:
+            self.a._write(c, {**row, "报价日": self.day, "均价": 120.0}, "smm-export", "fixture", self.run_day)
+            self.a._write(c, {**row, "报价日": "2026-12-08", "均价": 999.0}, "smm-export", "fixture", self.run_day)
+        updated, basis = self.a.weekly_quotes(self.f["items"], self.day)
+        html, _, _ = brief_pdf.build_html({**self.f, "items": updated}, weekly_bases=basis,
+                                               window=self.a.window(self.day))
+        daily, weekly = html.split('<section class="weekly-block">')
+        self.assertNotIn(name, daily)
+        self.assertEqual(weekly.count(name), 1)
+        self.assertIn("+20.00%", weekly)
+        self.assertIn("对比 12-04", weekly)
+        self.assertNotIn("999", weekly)
+
+    def test_authorized_weekly_correction_keeps_same_quote_date(self):
+        name = next(iter(history.WEEKLY))
+        row = next(x for x in self.f["items"] if x["品种"] == name)
+        row["均价"] = 120.0
+        self.put()
+        with contextlib.closing(self.a.connect()) as c, c:
+            self.a._write(c, {**row, "报价日": "2026-12-04", "均价": 100.0}, "report", "fixture", self.run_day)
+            self.a._write(c, {**row, "均价": 130.0}, "smm-export", "fixture", self.run_day)
+        updated, basis = self.a.weekly_quotes(self.f["items"], self.day)
+        new_row = next(x for x in updated if x["品种"] == name)
+        self.assertEqual((new_row["报价日"], new_row["均价"], basis[name]), (self.day, 130.0, ("2026-12-04", 100.0)))
+
+    def test_settlement_history_carried_into_quarantine(self):
+        base = self.work / "futures_settle_history.json"
+        original = {"2026-12-04": {"LC2612": 85760}}
+        brief_pdf.save_json(original, base)
+        next_history = {**original, self.day: {"LC2612": 85720}}
+        def collect(stage):
+            self.assertEqual(json.loads((stage / base.name).read_text()), original)
+            brief_pdf.save_json(next_history, stage / base.name)
+            brief_pdf.save_json(self.f, stage / "facts.json")
+        with patch("brief_pdf.collect", side_effect=collect):
+            f, settlements = brief_pdf.collect_candidate(self.work)
+        self.assertEqual((f, settlements), (self.f, next_history))
+        self.assertEqual(json.loads(base.read_text()), original)
+
+    def test_legacy_does_not_itself_certify_yesterday(self):
+        with contextlib.closing(self.a.connect()) as c, c:
+            for row in self.f["items"]:
+                self.a._write(c, row, "legacy", "fixture", self.run_day)
+        with self.assertRaisesRegex(ValueError, "没有完整"):
+            self.a.previous(self.run_day)
+
+    def test_rejected_collection_cannot_publish_staged_files(self):
+        self.put()
+        def collect(stage):
+            self.assertNotEqual(stage, self.work)
+            (stage / "facts.json").write_text("rejected")
+            (stage / "metal_prices.db").write_bytes(b"not a database")
+            raise ValueError("external benchmark mismatch")
+        with patch("brief_pdf.collect", side_effect=collect):
+            with self.assertRaisesRegex(ValueError, "benchmark mismatch"):
+                brief_pdf.collect_candidate(self.work)
+        self.assertFalse((self.work / "metal_prices.db").exists())
+        self.assertFalse((self.work / "facts.json").exists())
+        self.assertEqual(self.a.previous(self.run_day), self.f)
+
+    def test_daily_streak_stops_at_a_missing_known_day(self):
+        core = next(x for x in self.f["items"] if x["品种"] == SPOT)
+        core["trend"] = {"streak_dir":"跌", "streak_len": 4, "chg_5obs_pct": -8}
+        self.put()
+        old = copy.deepcopy(self.f)
+        old["meta"]["report_date"] = "2026-12-04"
+        for item in old["items"]:
+            item["报价日"] = "2026-12-04"
+        old["items"] = [x for x in old["items"] if x["品种"] != SPOT]
+        with contextlib.closing(self.a.connect()) as c, c:
+            for item in old["items"]:
+                self.a._write(c, item, "report", "fixture", self.run_day)
+        html, tone, _ = brief_pdf.build_html(self.f, window=self.a.window(self.day),
+                                           fallback=True, run_day=self.run_day)
+        self.assertNotIn("连跌 4", tone)
+        self.assertNotIn("-8.00%", html)
+
+    def test_extreme_movers_are_capped_without_hiding_count(self):
+        for item in self.f["items"]:
+            item["涨跌幅_pct"] = 4.0
+        html, _, _ = brief_pdf.build_html(self.f)
+        self.assertIn("其余 45 项见日频表", html)
+
 
 if __name__ == "__main__":
     unittest.main()

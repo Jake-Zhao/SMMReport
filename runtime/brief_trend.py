@@ -44,3 +44,13 @@ def chart(it, window, day):
     count = f"{len(obs)}点" if weekly else f"{len(obs)}/{len(dates)}"
     return (f'<span class="spark"><svg viewBox="0 0 {width} {height}" role="img">'
             f'<title>{title}</title>{paths}{dots}</svg><small>{count}</small></span>')
+
+
+def weekly_delta(it, baseline):
+    """Compare this published quote with the prior actual observation, same unit."""
+    if baseline is None or not it.get("报价日") or not positive(it.get("均价")):
+        return None, None
+    stamp, price = baseline
+    if not positive(price) or stamp >= it["报价日"]:
+        return None, None
+    return (it["均价"] / price - 1) * 100, stamp
